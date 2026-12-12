@@ -166,7 +166,12 @@ test('una galleria con 2 carte del colore chiede 2 carte extra', () => {
   const view = getView(state, 'p1');
   assert.equal(view.pendingTunnel.extraNeeded, 2);
   assert.deepEqual(view.pendingTunnel.revealed, ['blue', 'blue', 'red']);
-  assert.equal(view.pendingTunnel.baseCards, undefined);
+  assert.deepEqual(view.pendingTunnel.baseCards, ['blue', 'blue']);
+  assert.equal(
+    getView(state, 'p2').pendingTunnel.baseCards,
+    undefined,
+    'gli avversari non vedono le carte base impegnate',
+  );
 
   applyAction(state, 'p1', { type: 'RESOLVE_TUNNEL', pay: ['blue', 'locomotive'] });
 

@@ -181,9 +181,19 @@ export function validateStationChoice(hand, cost, cards) {
   return { ok: true, error: null };
 }
 
+export function tunnelAvailableCounts(pending, hand) {
+  const counts = countCards(hand);
+  // Durante la galleria le carte base restano in mano, ma sono già impegnate:
+  // il pagamento extra può usare solo ciò che avanza.
+  for (const card of pending?.baseCards ?? []) {
+    counts[card] = Math.max(0, (counts[card] ?? 0) - 1);
+  }
+  return counts;
+}
+
 export function tunnelCardTypes(pending, hand) {
   if (!pending) return [];
-  const counts = countCards(hand);
+  const counts = tunnelAvailableCounts(pending, hand);
   const types = [];
   if (pending.baseColor !== 'locomotive' && (counts[pending.baseColor] ?? 0) > 0) {
     types.push({ card: pending.baseColor, available: counts[pending.baseColor] });
@@ -197,7 +207,7 @@ export function tunnelCardTypes(pending, hand) {
 export function suggestTunnelPayment(pending, hand) {
   if (!pending) return null;
   const extra = pending.extraNeeded;
-  const counts = countCards(hand);
+  const counts = tunnelAvailableCounts(pending, hand);
   const locomotives = counts.locomotive ?? 0;
 
   if (pending.baseColor === 'locomotive') {
@@ -220,7 +230,7 @@ export function validateTunnelChoice(pending, hand, cards) {
     return { ok: false, error: `Servono esattamente ${extra} carte in più.` };
   }
 
-  const available = countCards(hand);
+  const available = tunnelAvailableCounts(pending, hand);
   const used = Object.create(null);
   for (const card of cards) {
     used[card] = (used[card] ?? 0) + 1;

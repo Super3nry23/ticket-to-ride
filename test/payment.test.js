@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import {
   eligibleCardTypes,
   suggestPayment,
+  suggestTunnelPayment,
+  tunnelAvailableCounts,
+  tunnelCardTypes,
   validatePaymentChoice,
+  validateTunnelChoice,
 } from '../src/client/js/payment.js';
 
 const route = (overrides = {}) => ({
@@ -156,4 +160,52 @@ test('le tipologie selezionabili dipendono dal colore della tratta', () => {
     { card: 'blue', available: 1 },
     { card: 'locomotive', available: 1 },
   ]);
+});
+
+test("la galleria non riusa nel pagamento extra le carte base già impegnate", () => {
+  // Riproduzione del caso reale: mano blu,blu,blu,loco; base due blu;
+  // la galleria chiede due carte extra. Il server rimuove base + extra,
+  // quindi la scelta suggerita non può essere blu,blu.
+  const pending = {
+    baseColor: 'blue',
+    extraNeeded: 2,
+    baseCards: ['blue', 'blue'],
+    revealed: ['blue', 'blue', 'red'],
+  };
+  const hand = ['blue', 'blue', 'blue', 'locomotive'];
+
+  const available = tunnelAvailableCounts(pending, hand);
+  assert.equal(available.blue, 1);
+  assert.equal(available.locomotive, 1);
+
+  assert.deepEqual(tunnelCardTypes(pending, hand), [
+    { card: 'blue', available: 1 },
+    { card: 'locomotive', available: 1 },
+  ]);
+  assert.deepEqual(suggestTunnelPayment(pending, hand), ['blue', 'locomotive']);
+  assert.equal(validateTunnelChoice(pending, hand, ['blue', 'blue']).ok, false);
+  assert.equal(validateTunnelChoice(pending, hand, ['blue', 'locomotive']).ok, true);
+});
+
+test('senza carte base esposte la galleria usa la mano intera (vista non attore)', () => {
+  const pending = {
+    baseColor: 'blue',
+    extraNeeded: 2,
+    revealed: ['blue', 'blue', 'red'],
+  };
+  const hand = ['blue', 'blue', 'blue', 'locomotive'];
+  assert.deepEqual(suggestTunnelPayment(pending, hand), ['blue', 'blue']);
+  assert.equal(validateTunnelChoice(pending, hand, ['blue', 'blue']).ok, true);
+});
+
+test('se le carte rimaste non bastano il pagamento extra della galleria fallisce', () => {
+  const pending = {
+    baseColor: 'blue',
+    extraNeeded: 2,
+    baseCards: ['blue', 'blue'],
+    revealed: ['blue', 'blue', 'red'],
+  };
+  const hand = ['blue', 'blue', 'blue'];
+  assert.equal(suggestTunnelPayment(pending, hand), null);
+  assert.equal(validateTunnelChoice(pending, hand, ['blue', 'blue']).ok, false);
 });

@@ -622,6 +622,16 @@ function tunnelModal(ctx, vc) {
     pending.baseColor === 'locomotive'
       ? 'locomotiva'
       : (COLOR_NAMES[pending.baseColor] ?? pending.baseColor).toLowerCase();
+  const baseCounts = new Map();
+  for (const card of pending.baseCards ?? []) {
+    baseCounts.set(card, (baseCounts.get(card) ?? 0) + 1);
+  }
+  const baseSummary = [...baseCounts.entries()]
+    .map(([card, count]) => `${count} ${cardLabel(card)}`)
+    .join(', ');
+  const reserved = baseSummary
+    ? `<p class="tunnel-reserved">${icon('lock', 13)}<span>Carte base già impegnate: <b>${esc(baseSummary)}</b>. Il pagamento extra usa solo le carte rimaste.</span></p>`
+    : '';
   const revealed = pending.revealed
     .map(
       (card) => `<span class="mini-card tunnel-card" style="--c:${COLOR_HEX[card]}" title="${esc(cardLabel(card))}">${wagonSvg(card, { className: 'mini-wagon' })}</span>`,
@@ -633,7 +643,7 @@ function tunnelModal(ctx, vc) {
       const plusDisabled = total >= pending.extraNeeded || amount >= available;
       return `<div class="pay-row">
         <span class="mini-card" style="--c:${COLOR_HEX[card]}">${wagonSvg(card, { className: 'mini-wagon' })}</span>
-        <span class="pay-name">${esc(cardLabel(card))}<small>${available} in mano</small></span>
+        <span class="pay-name">${esc(cardLabel(card))}<small>${available} disponibili</small></span>
         <div class="stepper">
           <button class="stepper-btn" data-action="tunnel-dec" data-card="${card}" ${amount === 0 ? 'disabled' : ''} aria-label="Rimuovi ${esc(cardLabel(card))}">${icon('minus', 14)}</button>
           <b>${amount}</b>
@@ -662,6 +672,7 @@ function tunnelModal(ctx, vc) {
       <span>da pagare in più</span>
       <strong>${pending.extraNeeded}</strong>
     </div>
+    ${reserved}
     ${controls}`;
 
   const footer = view.canAct

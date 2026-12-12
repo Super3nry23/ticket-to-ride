@@ -738,10 +738,14 @@ export function applyAction(state, playerId, action) {
   return state;
 }
 
-function publicPendingTunnel(pendingTunnel) {
+function publicPendingTunnel(pendingTunnel, viewerId) {
   if (!pendingTunnel) return null;
   const { playerId, routeId, baseColor, extraNeeded, revealed } = pendingTunnel;
-  return { playerId, routeId, baseColor, extraNeeded, revealed: [...revealed] };
+  const view = { playerId, routeId, baseColor, extraNeeded, revealed: [...revealed] };
+  // Le carte base sono già impegnate nella mano dell'attore: servono al client
+  // per non riproporle nel pagamento extra. Gli avversari non le ricevono.
+  if (viewerId && playerId === viewerId) view.baseCards = [...pendingTunnel.baseCards];
+  return view;
 }
 
 export function getView(state, viewerId) {
@@ -801,7 +805,7 @@ export function getView(state, viewerId) {
     trainDiscardCount: state.trainDiscard.length,
     ticketDeckCount: state.ticketDeck.length,
     stationCities: { ...state.stationCities },
-    pendingTunnel: publicPendingTunnel(state.pendingTunnel),
+    pendingTunnel: publicPendingTunnel(state.pendingTunnel, viewer?.id ?? null),
     routes,
     log: state.log.slice(-80),
     finalTurnsRemaining: state.finalTurnsRemaining,

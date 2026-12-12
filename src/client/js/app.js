@@ -16,6 +16,7 @@ import {
   suggestPayment,
   suggestStationPayment,
   suggestTunnelPayment,
+  tunnelAvailableCounts,
   validatePaymentChoice,
   validateStationChoice,
   validateTunnelChoice,
@@ -1267,7 +1268,7 @@ function changeTunnel(card, delta) {
   const vc = gameContext();
   if (!vc || ctx.modal?.type !== 'tunnel' || !vc.view.pendingTunnel) return;
   const hand = vc.view.you?.hand ?? [];
-  const available = hand.filter((entry) => entry === card).length;
+  const available = tunnelAvailableCounts(vc.view.pendingTunnel, hand)[card] ?? 0;
   const extra = vc.view.pendingTunnel.extraNeeded;
   const selection = { ...ctx.modal.selection };
   const current = selection[card] ?? 0;
