@@ -15,3 +15,6 @@ Thumbs.db
 # Screenshot e artefatti degli smoke test
 /screenshots/
 /tmp/
+
+# Cache dei GeoJSON Natural Earth usati dai generatori
+/tools/.cache/
