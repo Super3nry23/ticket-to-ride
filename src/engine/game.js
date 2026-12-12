@@ -99,6 +99,12 @@ function assertNoCardsDrawn(state) {
   }
 }
 
+function assertNoPendingTunnel(state) {
+  if (state.pendingTunnel) {
+    throw new GameError('Prima devi risolvere la galleria.', 'pending_tunnel');
+  }
+}
+
 function playerById(state, playerId) {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) throw new GameError('Giocatore sconosciuto.', 'unknown_player');
@@ -128,21 +134,32 @@ function validateKeptTickets(offered, ticketIds, minimum) {
   return selected;
 }
 
+function removeCards(hand, cards) {
+  const remaining = [...hand];
+  for (const card of cards) {
+    const index = remaining.indexOf(card);
+    if (index === -1) {
+      throw new GameError('Non hai quelle carte in mano.', 'bad_payment');
+    }
+    remaining.splice(index, 1);
+  }
+  return remaining;
+}
+
 function validatePayment(state, player, route, cards) {
   if (!Array.isArray(cards) || cards.length !== route.length) {
     throw new GameError(`Servono esattamente ${route.length} carte per questa tratta.`, 'bad_payment');
   }
 
-  const handCounts = new Map();
-  for (const card of player.hand) {
-    handCounts.set(card, (handCounts.get(card) ?? 0) + 1);
-  }
-  for (const card of cards) {
-    const available = handCounts.get(card) ?? 0;
-    if (available === 0) {
-      throw new GameError('Non hai quelle carte in mano.', 'bad_payment');
-    }
-    handCounts.set(card, available - 1);
+  const remaining = removeCards(player.hand, cards);
+
+  const locoSpaces = route.locoSpaces ?? 0;
+  const locomotives = cards.filter((card) => card === 'locomotive').length;
+  if (locomotives < locoSpaces) {
+    throw new GameError(
+      `Questo traghetto richiede almeno ${locoSpaces} ${locoSpaces === 1 ? 'locomotiva' : 'locomotive'}.`,
+      'bad_payment',
+    );
   }
 
   if (route.color === 'grey') {
@@ -157,10 +174,29 @@ function validatePayment(state, player, route, cards) {
     );
   }
 
-  const remaining = [...player.hand];
-  for (const card of cards) {
-    remaining.splice(remaining.indexOf(card), 1);
+  return remaining;
+}
+
+function validateStationPayment(player, cost, cards) {
+  if (!Array.isArray(cards) || cards.length !== cost) {
+    throw new GameError(
+      `Una stazione costa esattamente ${cost} ${cost === 1 ? 'carta' : 'carte'}.`,
+      'bad_payment',
+    );
   }
+
+  const remaining = removeCards(player.hand, cards);
+
+  if (cost > 1) {
+    const nonWild = new Set(cards.filter((card) => card !== 'locomotive'));
+    if (nonWild.size > 1) {
+      throw new GameError(
+        'Per una stazione con più carte serve un solo colore; le locomotive sono jolly.',
+        'bad_payment',
+      );
+    }
+  }
+
   return remaining;
 }
 
@@ -189,6 +225,7 @@ function endTurn(state) {
   state.drawsThisTurn = 0;
   state.pendingTickets = [];
   state.pendingTicketPlayer = null;
+  state.pendingTunnel = null;
 
   if (state.finalTurnsRemaining === null && player.trains <= 2) {
     state.finalTurnsRemaining = state.players.length;
@@ -257,6 +294,7 @@ function handleKeepInitialTickets(state, playerId, action) {
 
 function handleDrawTrain(state, playerId, action) {
   assertActor(state, playerId);
+  assertNoPendingTunnel(state);
   const player = state.players[state.turn];
   const draws = state.drawsThisTurn ?? 0;
   let card = null;
@@ -317,6 +355,7 @@ function handleDrawTrain(state, playerId, action) {
 
 function handleDrawTickets(state, playerId) {
   assertActor(state, playerId);
+  assertNoPendingTunnel(state);
   assertNoCardsDrawn(state);
   const player = state.players[state.turn];
   const drawn = drawTicketsFromDeck(state, state.options.drawTickets);
@@ -338,6 +377,7 @@ function handleKeepTickets(state, playerId, action) {
     throw new GameError('Non ci sono biglietti da scegliere.', 'wrong_phase');
   }
   assertActor(state, playerId);
+  assertNoPendingTunnel(state);
   const player = playerById(state, playerId);
   const kept = validateKeptTickets(
     state.pendingTickets,
@@ -359,8 +399,67 @@ function handleKeepTickets(state, playerId, action) {
   endTurn(state);
 }
 
+function awardRoute(state, def, player, route) {
+  state.routes[route.id] = player.id;
+  player.trains -= route.length;
+  player.score += ROUTE_POINTS[route.length];
+
+  const from = def.cityById(route.a).name;
+  const to = def.cityById(route.b).name;
+  addLog(state, {
+    type: 'claim',
+    playerId: player.id,
+    routeId: route.id,
+    text: `${player.name} collega ${from}–${to} (${route.length}) e segna ${ROUTE_POINTS[route.length]} punti.`,
+  });
+}
+
+function revealTunnelCards(state) {
+  const revealed = [];
+  for (let i = 0; i < 3; i++) {
+    const card = trainDeckTake(state);
+    if (card) revealed.push(card);
+  }
+  return revealed;
+}
+
+function tunnelMatchColor(baseColor, card) {
+  if (baseColor === 'locomotive') return card === 'locomotive';
+  return card === baseColor || card === 'locomotive';
+}
+
+function handleTunnelClaim(state, def, player, route, baseCards, remainingHand) {
+  const baseColor = baseCards.find((card) => card !== 'locomotive') ?? 'locomotive';
+  const revealed = revealTunnelCards(state);
+  const extraNeeded = revealed.filter((card) => tunnelMatchColor(baseColor, card)).length;
+
+  if (extraNeeded === 0) {
+    player.hand = remainingHand;
+    state.trainDiscard.push(...baseCards, ...revealed);
+    awardRoute(state, def, player, route);
+    endTurn(state);
+    return;
+  }
+
+  state.pendingTunnel = {
+    playerId: player.id,
+    routeId: route.id,
+    baseCards: [...baseCards],
+    baseColor,
+    extraNeeded,
+    revealed,
+  };
+  addLog(state, {
+    type: 'tunnel',
+    playerId: player.id,
+    routeId: route.id,
+    text: `${player.name} entra in una galleria: servono ${extraNeeded} carte in più.`,
+  });
+}
+
 function handleClaimRoute(state, playerId, action) {
   assertActor(state, playerId);
+  assertNoPendingTunnel(state);
   assertNoCardsDrawn(state);
   const def = gameForState(state);
   const player = state.players[state.turn];
@@ -377,21 +476,105 @@ function handleClaimRoute(state, playerId, action) {
     );
   }
 
-  player.hand = validatePayment(state, player, route, action.cards);
-  state.trainDiscard.push(...action.cards);
-  state.routes[route.id] = player.id;
-  player.trains -= route.length;
-  player.score += ROUTE_POINTS[route.length];
+  const remainingHand = validatePayment(state, player, route, action.cards);
+  if (def.rules.tunnels && route.type === 'tunnel') {
+    handleTunnelClaim(state, def, player, route, action.cards, remainingHand);
+    return;
+  }
 
-  const from = def.cityById(route.a).name;
-  const to = def.cityById(route.b).name;
+  player.hand = remainingHand;
+  state.trainDiscard.push(...action.cards);
+  awardRoute(state, def, player, route);
+  endTurn(state);
+}
+
+function handleResolveTunnel(state, playerId, action) {
+  const pending = state.pendingTunnel;
+  if (!pending) {
+    throw new GameError('Nessuna galleria da risolvere.', 'no_pending_tunnel');
+  }
+  if (pending.playerId !== playerId) {
+    throw new GameError('Non è il tuo turno.', 'not_your_turn');
+  }
+
+  const def = gameForState(state);
+  const player = playerById(state, playerId);
+  const route = routeById(def, pending.routeId);
+  if (!route) throw new GameError('Tratta sconosciuta.', 'unknown_route');
+
+  if (action.abandon === true) {
+    state.trainDiscard.push(...pending.revealed);
+    addLog(state, {
+      type: 'tunnel-abandon',
+      playerId: player.id,
+      routeId: route.id,
+      text: `${player.name} rinuncia alla galleria.`,
+    });
+    endTurn(state);
+    return;
+  }
+
+  if (!Array.isArray(action.pay) || action.pay.length !== pending.extraNeeded) {
+    throw new GameError(
+      `Servono esattamente ${pending.extraNeeded} carte per completare la galleria.`,
+      'bad_payment',
+    );
+  }
+  if (action.pay.some((card) => !tunnelMatchColor(pending.baseColor, card))) {
+    throw new GameError(
+      pending.baseColor === 'locomotive'
+        ? 'Per questa galleria servono solo locomotive.'
+        : 'Per la galleria servono carte del colore base o locomotive.',
+      'bad_payment',
+    );
+  }
+
+  const removed = removeCards(player.hand, [...pending.baseCards, ...action.pay]);
+  player.hand = removed;
+  state.trainDiscard.push(...pending.baseCards, ...action.pay, ...pending.revealed);
   addLog(state, {
-    type: 'claim',
+    type: 'tunnel-paid',
     playerId: player.id,
     routeId: route.id,
-    text: `${player.name} collega ${from}–${to} (${route.length}) e segna ${ROUTE_POINTS[route.length]} punti.`,
+    text: `${player.name} paga ${action.pay.length} carte in più e completa la galleria.`,
   });
+  awardRoute(state, def, player, route);
+  endTurn(state);
+}
 
+function handleBuildStation(state, playerId, action) {
+  const def = gameForState(state);
+  if (!def.rules.stations) {
+    throw new GameError('Le stazioni non sono previste in questo gioco.', 'stations_disabled');
+  }
+  assertActor(state, playerId);
+  assertNoPendingTunnel(state);
+  assertNoCardsDrawn(state);
+
+  const player = state.players[state.turn];
+  if (player.stationsLeft <= 0) {
+    throw new GameError('Non hai più stazioni disponibili.', 'no_stations_left');
+  }
+
+  const city = def.cityById(action.cityId);
+  if (!city) throw new GameError('Città sconosciuta.', 'unknown_city');
+  if (state.stationCities[city.id]) {
+    throw new GameError('Questa città ha già una stazione.', 'station_taken');
+  }
+
+  const cost = state.options.stationCosts[3 - player.stationsLeft];
+  const remainingHand = validateStationPayment(player, cost, action.cards);
+  player.hand = remainingHand;
+  state.trainDiscard.push(...action.cards);
+  state.stationCities[city.id] = player.id;
+  player.stations.push(city.id);
+  player.stationsLeft -= 1;
+
+  addLog(state, {
+    type: 'station',
+    playerId: player.id,
+    text: `${player.name} costruisce una stazione a ${city.name}.`,
+  });
   endTurn(state);
 }
 
@@ -535,6 +718,18 @@ export function applyAction(state, playerId, action) {
         throw new GameError('Non puoi occupare tratte in questa fase.', 'wrong_phase');
       }
       handleClaimRoute(state, playerId, action);
+      break;
+    case 'RESOLVE_TUNNEL':
+      if (state.phase !== 'playing') {
+        throw new GameError('Non ci sono gallerie da risolvere in questa fase.', 'wrong_phase');
+      }
+      handleResolveTunnel(state, playerId, action);
+      break;
+    case 'BUILD_STATION':
+      if (state.phase !== 'playing') {
+        throw new GameError('Non puoi costruire stazioni in questa fase.', 'wrong_phase');
+      }
+      handleBuildStation(state, playerId, action);
       break;
     default:
       throw new GameError('Azione sconosciuta.', 'unknown_action');

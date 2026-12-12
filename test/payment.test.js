@@ -101,6 +101,43 @@ test('la scelta manuale viene validata: numero, disponibilità e un solo colore'
   assert.equal(validatePaymentChoice(grey, ['locomotive', 'locomotive'], ['locomotive', 'locomotive']).ok, true);
 });
 
+test('un traghetto suggerisce le locomotive obbligatorie e il colore rimanente', () => {
+  const ferry = route({ length: 2, color: 'grey', locoSpaces: 1 });
+  assert.equal(suggestPayment(ferry, ['red', 'red']), null);
+  assert.deepEqual(suggestPayment(ferry, ['red', 'locomotive']), ['red', 'locomotive']);
+  assert.deepEqual(suggestPayment(ferry, ['locomotive', 'locomotive']), ['locomotive', 'locomotive']);
+});
+
+test('un traghetto con più spazi locomotiva li richiede tutti', () => {
+  const ferry = route({ length: 4, color: 'grey', locoSpaces: 2 });
+  assert.equal(suggestPayment(ferry, ['red', 'red', 'locomotive']), null);
+  assert.deepEqual(suggestPayment(ferry, ['red', 'red', 'locomotive', 'locomotive']), [
+    'red',
+    'red',
+    'locomotive',
+    'locomotive',
+  ]);
+  assert.equal(validatePaymentChoice(ferry, ['red', 'red', 'locomotive', 'locomotive'], [
+    'red',
+    'red',
+    'locomotive',
+    'locomotive',
+  ]).ok, true);
+});
+
+test('la scelta manuale di un traghetto richiede le locomotive obbligatorie', () => {
+  const ferry = route({ length: 2, color: 'grey', locoSpaces: 1 });
+  assert.equal(validatePaymentChoice(ferry, ['red', 'red'], ['red', 'red']).ok, false);
+  assert.equal(
+    validatePaymentChoice(ferry, ['red', 'locomotive'], ['red', 'locomotive']).ok,
+    true,
+  );
+  assert.equal(
+    validatePaymentChoice(ferry, ['locomotive', 'locomotive'], ['locomotive', 'locomotive']).ok,
+    true,
+  );
+});
+
 test('le tipologie selezionabili dipendono dal colore della tratta', () => {
   const blue = eligibleCardTypes(route({ color: 'blue', length: 2 }), [
     'blue',

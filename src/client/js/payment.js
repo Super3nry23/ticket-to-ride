@@ -32,24 +32,33 @@ export function suggestPayment(route, hand) {
   const counts = countCards(hand);
   const need = route.length;
   const locomotives = counts.locomotive ?? 0;
+  const locoSpaces = route.locoSpaces ?? 0;
+
+  if (locomotives < locoSpaces) return null;
 
   if (route.color !== 'grey') {
     const own = counts[route.color] ?? 0;
-    if (own >= need) return Array(need).fill(route.color);
-    if (own + locomotives >= need) {
-      return [...Array(own).fill(route.color), ...Array(need - own).fill('locomotive')];
-    }
-    return null;
+    const colorNeed = need - locoSpaces;
+    const used = Math.min(own, colorNeed);
+    const remaining = need - used;
+    if (remaining > locomotives) return null;
+    return [...Array(used).fill(route.color), ...Array(remaining).fill('locomotive')];
   }
 
+  const colorNeed = need - locoSpaces;
   const order = handColorOrder(hand);
-  const exact = order.find((color) => counts[color] >= need);
-  if (exact) return Array(need).fill(exact);
+  const exact = order.find((color) => counts[color] >= colorNeed);
+  if (exact) {
+    return [
+      ...Array(colorNeed).fill(exact),
+      ...Array(locoSpaces).fill('locomotive'),
+    ];
+  }
 
   let best = null;
   for (const color of order) {
     const available = counts[color];
-    if (available === 0 || available + locomotives < need) continue;
+    if (available === 0 || available + (locomotives - locoSpaces) < colorNeed) continue;
     if (!best || available > best.available) best = { color, available };
   }
   if (best) {
@@ -75,6 +84,15 @@ export function validatePaymentChoice(route, hand, cards) {
     if (used[card] > (available[card] ?? 0)) {
       return { ok: false, error: 'Hai scelto più carte di quante ne possiedi.' };
     }
+  }
+
+  const locoSpaces = route.locoSpaces ?? 0;
+  const locomotives = used.locomotive ?? 0;
+  if (locomotives < locoSpaces) {
+    return {
+      ok: false,
+      error: `Questo traghetto richiede almeno ${locoSpaces} locomotive.`,
+    };
   }
 
   const nonWild = new Set(cards.filter((card) => card !== 'locomotive'));
