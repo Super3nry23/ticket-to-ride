@@ -1,0 +1,810 @@
+[
+ {
+  "from": "Brest",
+  "to": "Petrograd",
+  "points": 20,
+  "long": true,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Cadiz",
+  "to": "Stockholm",
+  "points": 21,
+  "long": true,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Edinburgh",
+  "to": "Athina",
+  "points": 21,
+  "long": true,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Kobenhavn",
+  "to": "Erzurum",
+  "points": 21,
+  "long": true,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Lisboa",
+  "to": "Danzig",
+  "points": 20,
+  "long": true,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Palermo",
+  "to": "Moskva",
+  "points": 20,
+  "long": true,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Amsterdam",
+  "to": "Rostov",
+  "points": 19,
+  "long": true,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Essen",
+  "to": "Angora",
+  "points": 16,
+  "long": true,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "London",
+  "to": "Sochi",
+  "points": 20,
+  "long": true,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Pamplona",
+  "to": "Kyiv",
+  "points": 18,
+  "long": true,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Paris",
+  "to": "Sevastopol",
+  "points": 17,
+  "long": true,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Riga",
+  "to": "Brindisi",
+  "points": 17,
+  "long": true,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Amsterdam",
+  "to": "Pamplona",
+  "points": 7,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Amsterdam",
+  "to": "Wilno",
+  "points": 12,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Barcelona",
+  "to": "Bruxelles",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Barcelona",
+  "to": "Munchen",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Brest",
+  "to": "Marseille",
+  "points": 7,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Brest",
+  "to": "Venezia",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Bruxelles",
+  "to": "Danzig",
+  "points": 9,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Budapest",
+  "to": "Sofia",
+  "points": 5,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Essen",
+  "to": "Kyiv",
+  "points": 10,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Frankfurt",
+  "to": "Kobenhavn",
+  "points": 5,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Frankfurt",
+  "to": "Smolensk",
+  "points": 13,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Kyiv",
+  "to": "Petrograd",
+  "points": 6,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Kyiv",
+  "to": "Sochi",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Marseille",
+  "to": "Essen",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Palermo",
+  "to": "Constantinople",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Riga",
+  "to": "Bucuresti",
+  "points": 10,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Rostov",
+  "to": "Erzurum",
+  "points": 5,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Sarajevo",
+  "to": "Sevastopol",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Smolensk",
+  "to": "Rostov",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Sofia",
+  "to": "Smyrna",
+  "points": 5,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Venezia",
+  "to": "Constantinople",
+  "points": 10,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Warszawa",
+  "to": "Smolensk",
+  "points": 6,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Zagrab",
+  "to": "Brindisi",
+  "points": 6,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Zurich",
+  "to": "Brindisi",
+  "points": 6,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Zurich",
+  "to": "Budapest",
+  "points": 6,
+  "long": false,
+  "y1912": false,
+  "bigCity": false
+ },
+ {
+  "from": "Amsterdam",
+  "to": "Venezia",
+  "points": 6,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Bucuresti",
+  "to": "Erzurum",
+  "points": 7,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Bruxelles",
+  "to": "Stockholm",
+  "points": 10,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Cadiz",
+  "to": "Frankfurt",
+  "points": 13,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Danzig",
+  "to": "Budapest",
+  "points": 7,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Dieppe",
+  "to": "Kobenhavn",
+  "points": 9,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Dieppe",
+  "to": "Marseille",
+  "points": 5,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Edinburgh",
+  "to": "Essen",
+  "points": 9,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Lisboa",
+  "to": "Cadiz",
+  "points": 2,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Munchen",
+  "to": "Petrograd",
+  "points": 14,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Munchen",
+  "to": "Sarajevo",
+  "points": 7,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Pamplona",
+  "to": "Palermo",
+  "points": 12,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Riga",
+  "to": "Kharkov",
+  "points": 10,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Sochi",
+  "to": "Smyrna",
+  "points": 9,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Sofia",
+  "to": "Kyiv",
+  "points": 6,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Stockholm",
+  "to": "Wilno",
+  "points": 12,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Venezia",
+  "to": "Warszawa",
+  "points": 8,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Warszawa",
+  "to": "Budapest",
+  "points": 5,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Warszawa",
+  "to": "Sevastopol",
+  "points": 12,
+  "long": false,
+  "y1912": true,
+  "bigCity": false
+ },
+ {
+  "from": "Athina",
+  "to": "Angora",
+  "points": 5,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Athina",
+  "to": "Wilno",
+  "points": 11,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Angora",
+  "to": "Kharkov",
+  "points": 10,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Berlin",
+  "to": "Bucuresti",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Berlin",
+  "to": "Moskva",
+  "points": 12,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Berlin",
+  "to": "Roma",
+  "points": 9,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Edinburgh",
+  "points": 7,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "London",
+  "to": "Berlin",
+  "points": 7,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "London",
+  "to": "Wien",
+  "points": 10,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Madrid",
+  "to": "Dieppe",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Madrid",
+  "to": "Zurich",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Wien",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Zagrab",
+  "points": 7,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Roma",
+  "to": "Smyrna",
+  "points": 8,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Wien",
+  "to": "Stockholm",
+  "points": 11,
+  "long": false,
+  "y1912": false,
+  "bigCity": true
+ },
+ {
+  "from": "Berlin",
+  "to": "Angora",
+  "points": 13,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Berlin",
+  "to": "Athina",
+  "points": 11,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Berlin",
+  "to": "Wien",
+  "points": 3,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "London",
+  "to": "Angora",
+  "points": 20,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "London",
+  "to": "Athina",
+  "points": 16,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "London",
+  "to": "Madrid",
+  "points": 10,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "London",
+  "to": "Moskva",
+  "points": 19,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "London",
+  "to": "Paris",
+  "points": 3,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "London",
+  "to": "Roma",
+  "points": 10,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Madrid",
+  "to": "Angora",
+  "points": 21,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Madrid",
+  "to": "Athina",
+  "points": 16,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Madrid",
+  "to": "Berlin",
+  "points": 13,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Madrid",
+  "to": "Moskva",
+  "points": 25,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Madrid",
+  "to": "Roma",
+  "points": 10,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Madrid",
+  "to": "Wien",
+  "points": 13,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Moskva",
+  "to": "Angora",
+  "points": 14,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Moskva",
+  "to": "Athina",
+  "points": 14,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Angora",
+  "points": 13,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Athina",
+  "points": 13,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Berlin",
+  "points": 7,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Madrid",
+  "points": 7,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Moskva",
+  "points": 18,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Paris",
+  "to": "Roma",
+  "points": 10,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Roma",
+  "to": "Angora",
+  "points": 11,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Roma",
+  "to": "Athina",
+  "points": 6,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Roma",
+  "to": "Moskva",
+  "points": 17,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Wien",
+  "to": "Angora",
+  "points": 10,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Wien",
+  "to": "Athina",
+  "points": 8,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Wien",
+  "to": "Moskva",
+  "points": 12,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ },
+ {
+  "from": "Wien",
+  "to": "Roma",
+  "points": 6,
+  "long": false,
+  "y1912": true,
+  "bigCity": true
+ }
+]

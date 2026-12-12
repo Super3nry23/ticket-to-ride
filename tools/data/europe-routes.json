@@ -1,0 +1,1315 @@
+[
+ {
+  "a": "Lisboa",
+  "b": "Cadiz",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "blue",
+   "0"
+  ],
+  "color": "blue",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Lisboa",
+  "b": "Madrid",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "pink",
+   "0"
+  ],
+  "color": "pink",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Cadiz",
+  "b": "Madrid",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "orange",
+   "0"
+  ],
+  "color": "orange",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Madrid",
+  "b": "Barcelona",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "yellow",
+   "0"
+  ],
+  "color": "yellow",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Madrid",
+  "b": "Pamplona",
+  "len": 3,
+  "type": "tunnel",
+  "fields": [
+   "white",
+   "1"
+  ],
+  "color": "white",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Madrid",
+  "b": "Pamplona",
+  "len": 3,
+  "type": "tunnel",
+  "fields": [
+   "black",
+   "1"
+  ],
+  "color": "black",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Barcelona",
+  "b": "Pamplona",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Barcelona",
+  "b": "Marseille",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Pamplona",
+  "b": "Marseille",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "red",
+   "0"
+  ],
+  "color": "red",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Pamplona",
+  "b": "Paris",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "blue",
+   "1"
+  ],
+  "color": "blue",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Pamplona",
+  "b": "Paris",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "green",
+   "1"
+  ],
+  "color": "green",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Pamplona",
+  "b": "Brest",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "pink",
+   "0"
+  ],
+  "color": "pink",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Brest",
+  "b": "Paris",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "black",
+   "0"
+  ],
+  "color": "black",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Brest",
+  "b": "Dieppe",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "orange",
+   "0"
+  ],
+  "color": "orange",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Dieppe",
+  "b": "Paris",
+  "len": 1,
+  "type": "train",
+  "fields": [
+   "pink",
+   "0"
+  ],
+  "color": "pink",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Dieppe",
+  "b": "London",
+  "len": 2,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "1"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": true
+ },
+ {
+  "a": "Dieppe",
+  "b": "London",
+  "len": 2,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "1"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": true
+ },
+ {
+  "a": "Dieppe",
+  "b": "Bruxelles",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "green",
+   "0"
+  ],
+  "color": "green",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Bruxelles",
+  "b": "Paris",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "yellow",
+   "1"
+  ],
+  "color": "yellow",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Bruxelles",
+  "b": "Paris",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "red",
+   "1"
+  ],
+  "color": "red",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Bruxelles",
+  "b": "Amsterdam",
+  "len": 1,
+  "type": "train",
+  "fields": [
+   "black",
+   "0"
+  ],
+  "color": "black",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Amsterdam",
+  "b": "London",
+  "len": 2,
+  "type": "ferry",
+  "fields": [
+   "2",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 2,
+  "dbl": false
+ },
+ {
+  "a": "London",
+  "b": "Edinburgh",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "black",
+   "1"
+  ],
+  "color": "black",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "London",
+  "b": "Edinburgh",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "orange",
+   "1"
+  ],
+  "color": "orange",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Erzurum",
+  "b": "Angora",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "black",
+   "0"
+  ],
+  "color": "black",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Erzurum",
+  "b": "Sevastopol",
+  "len": 4,
+  "type": "ferry",
+  "fields": [
+   "2",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 2,
+  "dbl": false
+ },
+ {
+  "a": "Erzurum",
+  "b": "Sochi",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "red",
+   "0"
+  ],
+  "color": "red",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Angora",
+  "b": "Smyrna",
+  "len": 3,
+  "type": "tunnel",
+  "fields": [
+   "orange",
+   "0"
+  ],
+  "color": "orange",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Angora",
+  "b": "Constantinople",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Sochi",
+  "b": "Sevastopol",
+  "len": 2,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": false
+ },
+ {
+  "a": "Sochi",
+  "b": "Rostov",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Sevastopol",
+  "b": "Constantinople",
+  "len": 4,
+  "type": "ferry",
+  "fields": [
+   "2",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 2,
+  "dbl": false
+ },
+ {
+  "a": "Sevastopol",
+  "b": "Bucuresti",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "white",
+   "0"
+  ],
+  "color": "white",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Rostov",
+  "b": "Sevastopol",
+  "len": 4,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Rostov",
+  "b": "Kharkov",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "green",
+   "0"
+  ],
+  "color": "green",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Kharkov",
+  "b": "Moskva",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Kharkov",
+  "b": "Kyiv",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Moskva",
+  "b": "Smolensk",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "orange",
+   "0"
+  ],
+  "color": "orange",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Moskva",
+  "b": "Petrograd",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "white",
+   "0"
+  ],
+  "color": "white",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Kyiv",
+  "b": "Smolensk",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "red",
+   "0"
+  ],
+  "color": "red",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Kyiv",
+  "b": "Wilno",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Kyiv",
+  "b": "Warszawa",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Kyiv",
+  "b": "Budapest",
+  "len": 6,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Wilno",
+  "b": "Smolensk",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "yellow",
+   "0"
+  ],
+  "color": "yellow",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Wilno",
+  "b": "Warszawa",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "red",
+   "0"
+  ],
+  "color": "red",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Wilno",
+  "b": "Riga",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "green",
+   "0"
+  ],
+  "color": "green",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Wilno",
+  "b": "Petrograd",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "blue",
+   "0"
+  ],
+  "color": "blue",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Riga",
+  "b": "Petrograd",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Stockholm",
+  "b": "Petrograd",
+  "len": 8,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Smyrna",
+  "b": "Constantinople",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Smyrna",
+  "b": "Palermo",
+  "len": 6,
+  "type": "ferry",
+  "fields": [
+   "2",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 2,
+  "dbl": false
+ },
+ {
+  "a": "Smyrna",
+  "b": "Athina",
+  "len": 2,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": false
+ },
+ {
+  "a": "Constantinople",
+  "b": "Sofia",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "blue",
+   "0"
+  ],
+  "color": "blue",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Constantinople",
+  "b": "Bucuresti",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "yellow",
+   "0"
+  ],
+  "color": "yellow",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Bucuresti",
+  "b": "Sofia",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Bucuresti",
+  "b": "Budapest",
+  "len": 4,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Bucuresti",
+  "b": "Kyiv",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Riga",
+  "b": "Danzig",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "black",
+   "0"
+  ],
+  "color": "black",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Stockholm",
+  "b": "Kobenhavn",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "yellow",
+   "1"
+  ],
+  "color": "yellow",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Stockholm",
+  "b": "Kobenhavn",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "white",
+   "1"
+  ],
+  "color": "white",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Kobenhavn",
+  "b": "Essen",
+  "len": 3,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "1"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": true
+ },
+ {
+  "a": "Kobenhavn",
+  "b": "Essen",
+  "len": 3,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "1"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": true
+ },
+ {
+  "a": "Danzig",
+  "b": "Berlin",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Danzig",
+  "b": "Warszawa",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Warszawa",
+  "b": "Berlin",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "pink",
+   "1"
+  ],
+  "color": "pink",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Warszawa",
+  "b": "Berlin",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "yellow",
+   "1"
+  ],
+  "color": "yellow",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Warszawa",
+  "b": "Wien",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "blue",
+   "0"
+  ],
+  "color": "blue",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Wien",
+  "b": "Budapest",
+  "len": 1,
+  "type": "train",
+  "fields": [
+   "red",
+   "1"
+  ],
+  "color": "red",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Wien",
+  "b": "Budapest",
+  "len": 1,
+  "type": "train",
+  "fields": [
+   "white",
+   "1"
+  ],
+  "color": "white",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Budapest",
+  "b": "Zagrab",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "orange",
+   "0"
+  ],
+  "color": "orange",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Budapest",
+  "b": "Sarajevo",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "pink",
+   "0"
+  ],
+  "color": "pink",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Sarajevo",
+  "b": "Sofia",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Sofia",
+  "b": "Athina",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "pink",
+   "0"
+  ],
+  "color": "pink",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Sarajevo",
+  "b": "Zagrab",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "red",
+   "0"
+  ],
+  "color": "red",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Sarajevo",
+  "b": "Athina",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "green",
+   "0"
+  ],
+  "color": "green",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Athina",
+  "b": "Brindisi",
+  "len": 4,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": false
+ },
+ {
+  "a": "Palermo",
+  "b": "Brindisi",
+  "len": 3,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": false
+ },
+ {
+  "a": "Roma",
+  "b": "Brindisi",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "white",
+   "0"
+  ],
+  "color": "white",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Roma",
+  "b": "Venezia",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "black",
+   "0"
+  ],
+  "color": "black",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Roma",
+  "b": "Marseille",
+  "len": 4,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Roma",
+  "b": "Palermo",
+  "len": 4,
+  "type": "ferry",
+  "fields": [
+   "1",
+   "0"
+  ],
+  "color": "gray",
+  "loco": 1,
+  "dbl": false
+ },
+ {
+  "a": "Berlin",
+  "b": "Frankfurt",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "black",
+   "1"
+  ],
+  "color": "black",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Berlin",
+  "b": "Frankfurt",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "red",
+   "1"
+  ],
+  "color": "red",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Berlin",
+  "b": "Wien",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "green",
+   "0"
+  ],
+  "color": "green",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Essen",
+  "b": "Amsterdam",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "yellow",
+   "0"
+  ],
+  "color": "yellow",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Essen",
+  "b": "Frankfurt",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "green",
+   "0"
+  ],
+  "color": "green",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Essen",
+  "b": "Berlin",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "blue",
+   "0"
+  ],
+  "color": "blue",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Amsterdam",
+  "b": "Frankfurt",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "white",
+   "0"
+  ],
+  "color": "white",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Frankfurt",
+  "b": "Bruxelles",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "blue",
+   "0"
+  ],
+  "color": "blue",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Frankfurt",
+  "b": "Paris",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "white",
+   "1"
+  ],
+  "color": "white",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Frankfurt",
+  "b": "Paris",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "orange",
+   "1"
+  ],
+  "color": "orange",
+  "loco": 0,
+  "dbl": true
+ },
+ {
+  "a": "Frankfurt",
+  "b": "Munchen",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "pink",
+   "0"
+  ],
+  "color": "pink",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Munchen",
+  "b": "Zurich",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "yellow",
+   "0"
+  ],
+  "color": "yellow",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Munchen",
+  "b": "Venezia",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "blue",
+   "0"
+  ],
+  "color": "blue",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Munchen",
+  "b": "Wien",
+  "len": 3,
+  "type": "train",
+  "fields": [
+   "orange",
+   "0"
+  ],
+  "color": "orange",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Zagrab",
+  "b": "Wien",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Zagrab",
+  "b": "Venezia",
+  "len": 2,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Zurich",
+  "b": "Venezia",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "green",
+   "0"
+  ],
+  "color": "green",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Zurich",
+  "b": "Marseille",
+  "len": 2,
+  "type": "tunnel",
+  "fields": [
+   "pink",
+   "0"
+  ],
+  "color": "pink",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Zurich",
+  "b": "Paris",
+  "len": 3,
+  "type": "tunnel",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ },
+ {
+  "a": "Paris",
+  "b": "Marseille",
+  "len": 4,
+  "type": "train",
+  "fields": [
+   "gray",
+   "0"
+  ],
+  "color": "grey",
+  "loco": 0,
+  "dbl": false
+ }
+]
