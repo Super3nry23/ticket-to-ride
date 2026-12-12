@@ -1,25 +1,17 @@
 import {
-  BOARD,
-  CITIES,
   COLOR_NAMES,
   PLAYER_COLORS,
-  ROUTES,
-  cityById,
 } from '../../engine/data.js';
+import { clientGame } from './games.js';
 import { suggestPayment } from './payment.js';
 import { esc } from './dom.js';
-import { LAND_PATH, LAKES_PATH, STATES_PATH } from './map-art.js';
 import {
   BAND_H,
-  CITY_POINTS,
   CITY_R,
-  ROUTE_GEOMETRY,
+  geometryFor,
 } from './route-geometry.js';
-import { LABEL_POSITIONS, placeCityLabels } from './board-labels.js';
+import { placeCityLabels } from './board-labels.js';
 import { TICKET_COLORS, ticketArc } from './ticket-layer.js';
-
-const W = BOARD.width;
-const H = BOARD.height;
 
 const PLAYER_HEX = new Map(PLAYER_COLORS.map((color) => [color.id, color.hex]));
 
@@ -45,10 +37,19 @@ const ROUTE_FILL = {
 };
 
 const SIBLINGS = new Map();
-for (const route of ROUTES) {
-  if (!route.pairId) continue;
-  if (!SIBLINGS.has(route.pairId)) SIBLINGS.set(route.pairId, []);
-  SIBLINGS.get(route.pairId).push(route);
+
+function siblingsFor(def) {
+  let siblings = SIBLINGS.get(def.id);
+  if (!siblings) {
+    siblings = new Map();
+    for (const route of def.routes) {
+      if (!route.pairId) continue;
+      if (!siblings.has(route.pairId)) siblings.set(route.pairId, []);
+      siblings.get(route.pairId).push(route);
+    }
+    SIBLINGS.set(def.id, siblings);
+  }
+  return siblings;
 }
 
 function round(value) {
@@ -84,12 +85,12 @@ function ownerOf(view, route) {
   return view.routes[route.id] ? view.players.find((p) => p.id === view.routes[route.id]) : null;
 }
 
-function routeStatus(view, route, hand) {
+function routeStatus(view, route, hand, siblings) {
   const owner = ownerOf(view, route);
   if (owner) return { state: 'owned', owner, free: false, affordable: false };
   let closedReason = null;
   if (route.pairId) {
-    const sibling = (SIBLINGS.get(route.pairId) ?? []).find((r) => r.id !== route.id);
+    const sibling = (siblings.get(route.pairId) ?? []).find((r) => r.id !== route.id);
     const siblingOwner = sibling ? ownerOf(view, sibling) : null;
     if (siblingOwner && view.rules.doubleRoutesClosed) closedReason = 'count';
     else if (siblingOwner && view.you?.id === siblingOwner.id) closedReason = 'own';
@@ -101,11 +102,13 @@ function routeStatus(view, route, hand) {
   return { state: 'free', owner: null, free: true, affordable };
 }
 
-function routeTitle(view, route, status) {
-  const from = cityById(route.a)?.name ?? route.a;
-  const to = cityById(route.b)?.name ?? route.b;
+function routeTitle(view, route, status, def) {
+  const from = def.cityById(route.a)?.name ?? route.a;
+  const to = def.cityById(route.b)?.name ?? route.b;
   const color = COLOR_NAMES[route.color] ?? route.color;
-  const base = `${from}–${to} · ${route.length} ${route.length === 1 ? 'vagone' : 'vagoni'} · ${color}`;
+  const kind = route.type === 'tunnel' ? ' · galleria' : route.type === 'ferry' ? ' · traghetto' : '';
+  const loco = route.locoSpaces ? ` · ${route.locoSpaces} ${route.locoSpaces === 1 ? 'locomotiva obbligatoria' : 'locomotive obbligatorie'}` : '';
+  const base = `${from}–${to} · ${route.length} ${route.length === 1 ? 'vagone' : 'vagoni'} · ${color}${kind}${loco}`;
   if (status.state === 'owned') return `${base} · di ${status.owner.name}`;
   if (status.state === 'closed') {
     return status.reason === 'own'
@@ -116,9 +119,9 @@ function routeTitle(view, route, status) {
   return `${base} · occupabile`;
 }
 
-function connector(route, geo, color, opacity) {
-  const from = CITY_POINTS.get(route.a);
-  const to = CITY_POINTS.get(route.b);
+function connector(route, geo, points, color, opacity) {
+  const from = points.get(route.a);
+  const to = points.get(route.b);
   const first = geo.bandPoints[0];
   const last = geo.bandPoints[geo.bandPoints.length - 1];
   return `<g class="connectors" opacity="${opacity}">
@@ -217,12 +220,13 @@ function train(geo, car, fill, index) {
   </g>`;
 }
 
-function renderFree(geo, fill, ready) {
+function renderFree(geo, points, fill, ready) {
   const boardFill = ready ? fill : shade(fill, 0.18);
   const slots = geo.cars.map((car) => slot(car, boardFill, ready)).join('');
   return `${connector(
     { a: geo.a, b: geo.b },
     geo,
+    points,
     boardFill,
     ready ? 0.7 : 0.36,
   )}
@@ -233,15 +237,21 @@ function renderFree(geo, fill, ready) {
     <g class="slots">${slots}</g>`;
 }
 
-function renderOwned(geo, fill) {
+function renderOwned(geo, points, fill) {
   const cars = geo.cars.map((car, index) => train(geo, car, fill, index)).join('');
-  return `${connector({ a: geo.a, b: geo.b }, geo, fill, 0.72)}
+  return `${connector({ a: geo.a, b: geo.b }, geo, points, fill, 0.72)}
     <path class="owned-glow" d="${geo.bandPath}" fill="none" stroke="${fill}" stroke-width="${
       BAND_H + 16
     }" stroke-linecap="round" opacity=".32"/>
     <path d="${geo.bandPath}" fill="none" stroke="#020c10" stroke-width="5" stroke-linecap="round" opacity=".95"/>
     <path d="${geo.bandPath}" fill="none" stroke="${fill}" stroke-width="2" stroke-linecap="round" opacity=".35"/>
     <g class="train" filter="url(#trainShadow)">${cars}</g>`;
+}
+
+function renderStationTarget(geo) {
+  return `<path class="station-target-glow" d="${geo.bandPath}" fill="none" stroke="#e2b34a" stroke-width="${
+    BAND_H + 9
+  }" stroke-linecap="round" stroke-dasharray="3 7" opacity=".5"/>`;
 }
 
 function renderClosed(geo, route) {
@@ -263,10 +273,10 @@ function renderClosed(geo, route) {
     </g>`;
 }
 
-function renderRoute(view, route, options) {
-  const geo = { ...ROUTE_GEOMETRY.get(route.id), a: route.a, b: route.b };
+function renderRoute(view, route, options, def, geometry, siblings) {
+  const geo = { ...geometry.ROUTE_GEOMETRY.get(route.id), a: route.a, b: route.b };
   const hand = view.you?.hand ?? null;
-  const status = routeStatus(view, route, hand);
+  const status = routeStatus(view, route, hand, siblings);
   const fill =
     status.state === 'owned'
       ? PLAYER_ROUTE[status.owner.colorId] ?? PLAYER_HEX.get(status.owner.colorId)
@@ -282,36 +292,56 @@ function renderRoute(view, route, options) {
   if (status.free && status.affordable) classes.push('is-affordable');
   if (ready) classes.push('is-ready');
   if (options.selectedRouteId === route.id) classes.push('is-selected');
-  const title = routeTitle(view, route, status);
+  if (options.stationTarget) classes.push('is-station-target');
+  const title = routeTitle(view, route, status, def);
   const tabindex = options.interactive && status.free ? ' tabindex="0"' : '';
   const body =
     status.state === 'closed'
       ? renderClosed(geo, route)
       : status.state === 'owned'
-        ? renderOwned(geo, fill)
-        : renderFree(geo, fill, ready);
+        ? renderOwned(geo, geometry.CITY_POINTS, fill)
+        : renderFree(geo, geometry.CITY_POINTS, fill, ready);
+  const target = options.stationTarget ? renderStationTarget(geo) : '';
 
   return `<g class="${classes.join(' ')}" data-route-id="${route.id}" role="img" aria-label="${esc(title)}"${tabindex}>
     <title>${esc(title)}</title>
     <path class="route-hit" d="${geo.bandPath}"/>
+    ${target}
     ${body}
   </g>`;
 }
 
-function renderCityNode(city) {
-  const point = CITY_POINTS.get(city.id);
-  return `<g class="city">
+function renderCityNode(view, city, geometry, options) {
+  const point = geometry.CITY_POINTS.get(city.id);
+  const ownerId = view.stationCities?.[city.id];
+  const owner = ownerId ? view.players.find((player) => player.id === ownerId) : null;
+  const pickable = Boolean(options.stationMode) && !owner;
+  const classes = ['city'];
+  if (owner) classes.push('has-station');
+  if (pickable) classes.push('is-station-pickable');
+  const station = owner
+    ? `<g class="city-station" transform="translate(${round(point.x + 9)} ${round(point.y - 9)})">
+        <title>Stazione di ${esc(city.name)} · ${esc(owner.name)}</title>
+        <circle class="city-station-ring" r="6.4" fill="${PLAYER_HEX.get(owner.colorId) ?? '#d95c48'}"/>
+        <circle class="city-station-core" r="2.1"/>
+      </g>`
+    : '';
+  return `<g class="${classes.join(' ')}" data-city-id="${city.id}" data-action="pick-station-city"${pickable ? ' tabindex="0" role="button"' : ''}>
     <circle class="city-halo" cx="${round(point.x)}" cy="${round(point.y)}" r="18"/>
     <circle class="city-ring" cx="${round(point.x)}" cy="${round(point.y)}" r="${CITY_R}"/>
     <circle class="city-core" cx="${round(point.x)}" cy="${round(point.y)}" r="4.6"/>
+    ${station}
   </g>`;
 }
 
-function renderCityLabel(city, destColors) {
-  const point = CITY_POINTS.get(city.id);
-  const label = LABEL_POSITIONS[city.id] ?? { dx: 14, dy: 4, anchor: 'start' };
+function renderCityLabel(city, destColors, geometry, pickable) {
+  const point = geometry.CITY_POINTS.get(city.id);
+  const label = { dx: 14, dy: 4, anchor: 'start' };
   const destColor = destColors.get(city.id);
-  return `<text class="city-label${destColor ? ' is-dest' : ''}" data-city-id="${city.id}" x="${round(
+  const classes = ['city-label'];
+  if (destColor) classes.push('is-dest');
+  if (pickable) classes.push('is-station-pickable');
+  return `<text class="${classes.join(' ')}" data-city-id="${city.id}"${pickable ? ' data-action="pick-station-city"' : ''} x="${round(
     point.x + label.dx,
   )}" y="${round(point.y + label.dy)}" text-anchor="${label.anchor}"${destColor ? ` style="--tc:${destColor}"` : ''}>${esc(city.name)}</text>`;
 }
@@ -339,9 +369,9 @@ function ticketMarkers(options = {}) {
   return markers;
 }
 
-function renderTicketMarker(marker, ringIndex) {
+function renderTicketMarker(marker, ringIndex, points) {
   const { ticket, color } = marker;
-  const arc = ticketArc(ticket.from, ticket.to);
+  const arc = ticketArc(ticket.from, ticket.to, { points });
   const fromRing = ringIndex.get(ticket.from) ?? 0;
   const toRing = ringIndex.get(ticket.to) ?? 0;
   const fromRadius = CITY_R + 5 + 3 * fromRing;
@@ -379,12 +409,29 @@ const TRAIN_SHADOW = `<filter id="trainShadow" x="-25%" y="-25%" width="150%" he
 </filter>`;
 
 export function renderBoard(view, options = {}) {
+  const def = clientGame(view.game);
+  const geometry = geometryFor(def);
+  const W = def.board.width;
+  const H = def.board.height;
   const interactive = Boolean(view.canAct && view.phase === 'playing' && !options.hidden);
-  const routeOptions = { ...options, interactive };
+  const stationMode = Boolean(options.stationMode && interactive);
+  const myId = view.you?.id ?? null;
+  const stationTargets = new Set();
+  if (stationMode && myId) {
+    for (const route of def.routes) {
+      const ownerId = view.routes[route.id];
+      if (!ownerId || ownerId === myId) continue;
+      if (view.stationCities?.[route.a] === myId || view.stationCities?.[route.b] === myId) {
+        stationTargets.add(route.id);
+      }
+    }
+  }
+  const routeOptions = { ...options, interactive, stationMode };
+  const siblings = siblingsFor(def);
   const routeGroups = { closed: [], free: [], owned: [] };
-  for (const route of ROUTES) {
-    routeGroups[routeStatus(view, route, view.you?.hand ?? null).state].push(
-      renderRoute(view, route, routeOptions),
+  for (const route of def.routes) {
+    routeGroups[routeStatus(view, route, view.you?.hand ?? null, siblings).state].push(
+      renderRoute(view, route, { ...routeOptions, stationTarget: stationTargets.has(route.id) }, def, geometry, siblings),
     );
   }
   // Le tratte chiuse stanno sotto, i treni dei giocatori sempre sopra.
@@ -400,14 +447,20 @@ export function renderBoard(view, options = {}) {
     ? (() => {
         const ringIndex = new Map();
         return `<g class="ticket-layer" aria-hidden="true">${markers
-          .map((marker) => renderTicketMarker(marker, ringIndex))
+          .map((marker) => renderTicketMarker(marker, ringIndex, geometry.CITY_POINTS))
           .join('')}</g>`;
       })()
     : '';
-  const cityNodes = CITIES.map(renderCityNode).join('');
-  const cityLabels = CITIES.map((city) => renderCityLabel(city, destColors)).join('');
+  const cityNodes = def.cities
+    .map((city) => renderCityNode(view, city, geometry, { stationMode }))
+    .join('');
+  const cityLabels = def.cities
+    .map((city) =>
+      renderCityLabel(city, destColors, geometry, stationMode && !view.stationCities?.[city.id]),
+    )
+    .join('');
 
-  return `<svg class="board-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tabellone degli Stati Uniti in stile transit notturna">
+  return `<svg class="board-svg" data-game="${def.id}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Tabellone ${esc(def.label)} in stile transit notturna">
     <defs>
       <linearGradient id="ocean" x1="0" y1="0" x2="0.25" y2="1">
         <stop offset="0" stop-color="#071b24"/>
@@ -441,16 +494,16 @@ export function renderBoard(view, options = {}) {
 
     <g transform="translate(0 ${H}) scale(1 -1)">
       <g filter="url(#landShadow)">
-        <path d="${LAND_PATH}" fill="url(#land)" stroke="#2b5c63" stroke-width="1.4"/>
+        <path d="${def.art.land}" fill="url(#land)" stroke="#2b5c63" stroke-width="1.4"/>
       </g>
-      <path d="${STATES_PATH}" fill="none" stroke="#2a4b50" stroke-opacity=".55" stroke-width="1"/>
-      <path d="${LAKES_PATH}" fill="#04151b" stroke="#27555c" stroke-opacity=".85" stroke-width="1"/>
+      <path d="${def.art.borders}" fill="none" stroke="#2a4b50" stroke-opacity=".55" stroke-width="1"/>
+      <path d="${def.art.lakes}" fill="#04151b" stroke="#27555c" stroke-opacity=".85" stroke-width="1"/>
     </g>
 
     <rect width="${W}" height="${H}" fill="url(#vignette)"/>
 
     ${renderCompass()}
-    <text x="66" y="146" text-anchor="middle" fill="#d9e8e5" opacity=".3" font-size="8" font-weight="700" letter-spacing=".3em" style="font-family:Inter,sans-serif">STATI UNITI</text>
+    <text x="66" y="146" text-anchor="middle" fill="#d9e8e5" opacity=".3" font-size="8" font-weight="700" letter-spacing=".3em" style="font-family:Inter,sans-serif">${esc(def.label.toUpperCase())}</text>
 
     <g class="routes">${routes}</g>
     <g class="city-leaders"></g>
@@ -463,7 +516,8 @@ export function renderBoard(view, options = {}) {
 export function mountBoard() {
   const root = document.querySelector('.board-svg');
   if (!root) return;
-  const run = () => placeCityLabels(root);
+  const def = clientGame(root.dataset.game);
+  const run = () => placeCityLabels(root, def);
   if (document.fonts?.status === 'loaded') {
     run();
   } else if (document.fonts?.ready) {

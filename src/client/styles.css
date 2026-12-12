@@ -3428,6 +3428,10 @@ a {
   color: var(--gold-deep);
 }
 
+.modal-note > span {
+  flex: 1;
+}
+
 .selection-count {
   display: inline-flex;
   align-items: center;
@@ -5674,5 +5678,308 @@ a {
   .hero-card {
     animation: none;
     transition: none;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Tabellone e gioco per definizione (USA / Europa)
+   -------------------------------------------------------------------------- */
+
+.station-btn {
+  gap: 6px;
+}
+
+.station-btn b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(4, 17, 21, 0.22);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.station-btn.btn--soft b {
+  background: rgba(28, 43, 42, 0.1);
+}
+
+.player-stat--stations .icon {
+  color: var(--gold-deep);
+}
+
+.city.is-station-pickable {
+  cursor: pointer;
+}
+
+.city.is-station-pickable .city-halo {
+  fill: var(--gold);
+  opacity: 0.15;
+}
+
+.city.is-station-pickable .city-ring {
+  stroke: var(--gold);
+  stroke-dasharray: 3 3;
+  animation: station-pick 1.4s ease-in-out infinite alternate;
+}
+
+.city-label.is-station-pickable {
+  cursor: pointer;
+  fill: #f4d98a;
+}
+
+@keyframes station-pick {
+  from {
+    stroke-opacity: 0.55;
+  }
+  to {
+    stroke-opacity: 1;
+  }
+}
+
+.city-station-ring {
+  stroke: #fff8ea;
+  stroke-width: 1.6;
+}
+
+.city-station-core {
+  fill: #fff8ea;
+  opacity: 0.85;
+}
+
+.route.is-station-target .station-target-glow {
+  animation: station-target 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes station-target {
+  from {
+    opacity: 0.22;
+  }
+  to {
+    opacity: 0.58;
+  }
+}
+
+.route-required {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  margin-top: 6px;
+  color: var(--coral-deep);
+  font-size: 9.5px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.route-required .icon {
+  margin-top: 1px;
+  flex: none;
+}
+
+.tunnel-revealed {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.tunnel-card {
+  width: 30px;
+  height: 20px;
+}
+
+.tunnel-empty {
+  color: var(--ink-3);
+  font-size: 9px;
+}
+
+.tunnel-cost {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding: 8px 11px;
+  border-radius: 9px;
+  background: rgba(226, 179, 74, 0.12);
+  color: var(--ink-3);
+  font-size: 10px;
+}
+
+.tunnel-cost b {
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.tunnel-cost strong {
+  margin-left: auto;
+  color: var(--coral-deep);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.tunnel-wait {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(28, 43, 42, 0.05);
+  color: var(--ink-3);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.station-route {
+  border-color: rgba(226, 179, 74, 0.4);
+  background: rgba(226, 179, 74, 0.08);
+}
+
+.station-preview i {
+  background: var(--gold);
+}
+
+.result-stations {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 0 13px 9px 48px;
+  color: var(--ink-3);
+  font-size: 9px;
+}
+
+.result-stations-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--gold-deep);
+  font-weight: 750;
+}
+
+.result-stations b {
+  color: var(--ink-2);
+}
+
+.result-borrow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: 9.5px;
+}
+
+.result-borrow .icon {
+  color: var(--gold-deep);
+}
+
+.result-ticket-station {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: rgba(226, 179, 74, 0.16);
+  color: var(--gold-deep);
+  font-size: 7.5px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rules-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(28, 43, 42, 0.06);
+}
+
+.rules-tab {
+  flex: 1;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.rules-tab:hover {
+  color: var(--ink);
+}
+
+.rules-tab.is-active {
+  background: #fffaf0;
+  color: var(--coral-deep);
+  box-shadow: 0 2px 8px -4px rgba(28, 43, 42, 0.4);
+}
+
+/* Selettore tabellone (usato dalla home nelle attività successive). */
+.game-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.game-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 13px 15px;
+  border: 1.5px solid rgba(215, 232, 229, 0.16);
+  border-radius: 14px;
+  background: rgba(6, 27, 33, 0.5);
+  color: #d9e8e5;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-choice.is-selected {
+  border-color: var(--gold);
+  background: rgba(226, 179, 74, 0.12);
+}
+
+.game-choice small {
+  color: rgba(215, 232, 229, 0.55);
+  font-size: 9px;
+}
+
+.expansion-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.chip-disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .city.is-station-pickable .city-ring,
+  .route.is-station-target .station-target-glow {
+    animation: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .game-picker {
+    grid-template-columns: 1fr;
+  }
+
+  .tunnel-card {
+    width: 26px;
+    height: 18px;
+  }
+
+  .result-stations {
+    padding-left: 13px;
   }
 }

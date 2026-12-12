@@ -1,4 +1,3 @@
-import { ROUTES } from '../../engine/data.js';
 import { applyAction, createGame, getView } from '../../engine/game.js';
 import { ApiError, createRoom, getRoom, joinRoom, listRooms, sendAction, startRoom } from './api.js';
 import { clampInt, toast } from './dom.js';
@@ -8,11 +7,19 @@ import {
   renderGame,
   renderModal,
 } from './game-ui.js';
+import { clientGame } from './games.js';
 import { icon } from './icons.js';
 import { mountBoard } from './board.js';
 import { captureAnchors, initFx, playCues } from './fx.js';
 import { diffViews, newTicketCompletions, snapshotView } from './motion.js';
-import { suggestPayment, validatePaymentChoice } from './payment.js';
+import {
+  suggestPayment,
+  suggestStationPayment,
+  suggestTunnelPayment,
+  validatePaymentChoice,
+  validateStationChoice,
+  validateTunnelChoice,
+} from './payment.js';
 import { playSound, setSoundVolume, toggleSound, unlockAudio } from './sound.js';
 import { renderHome, renderLobby, renderSetup, roomsListInner } from './screens.js';
 import {
@@ -56,6 +63,8 @@ const ctx = {
   onlineResume: null,
   save: summarizeLocal(savedLocal),
   modal: null,
+  stationMode: false,
+  rulesTab: null,
   resultsDismissed: false,
   resultsTimer: null,
   resultsPending: false,
@@ -121,6 +130,16 @@ function gameContext() {
     };
   }
   return null;
+}
+
+function activeGameId() {
+  return (
+    ctx.local?.game?.game ??
+    ctx.online?.view?.game ??
+    ctx.online?.room?.gameId ??
+    ctx.home?.gameId ??
+    'usa'
+  );
 }
 
 function clearHeldView() {
@@ -220,6 +239,9 @@ function randomSeed() {
 function modalSignature() {
   if (!ctx.modal) return '';
   if (ctx.modal.type === 'payment') return `payment:${ctx.modal.routeId}`;
+  if (ctx.modal.type === 'tunnel') return `tunnel:${ctx.modal.extraNeeded ?? ''}`;
+  if (ctx.modal.type === 'station') return `station:${ctx.modal.cityId}`;
+  if (ctx.modal.type === 'rules') return `rules:${ctx.rulesTab ?? ''}`;
   if (ctx.modal.type === 'tickets') return 'tickets';
   return ctx.modal.type;
 }
@@ -241,12 +263,20 @@ function renderModalOnly(vc, { forceFocus = false } = {}) {
   }
 }
 
+function cardsToSelection(cards) {
+  const selection = {};
+  for (const card of cards ?? []) selection[card] = (selection[card] ?? 0) + 1;
+  return selection;
+}
+
 function syncModals(vc) {
   if (!vc) {
     if (ctx.modal && !['rules', 'confirm'].includes(ctx.modal.type)) ctx.modal = null;
+    ctx.stationMode = false;
     return;
   }
   const { view, hidden } = vc;
+  const actorId = view.actingPlayerId ?? null;
 
   if (
     ctx.modal?.type === 'payment' &&
@@ -261,9 +291,57 @@ function syncModals(vc) {
     ctx.modal = null;
   }
   if (ctx.modal?.type === 'my-tickets' && !view.you) ctx.modal = null;
+  if (
+    ctx.modal?.type === 'station' &&
+    (view.phase !== 'playing' ||
+      !view.canAct ||
+      view.drawsThisTurn > 0 ||
+      ctx.modal.actorId !== actorId ||
+      view.stationCities?.[ctx.modal.cityId])
+  ) {
+    ctx.modal = null;
+  }
+
+  if (view.pendingTunnel) {
+    ctx.stationMode = false;
+    if (
+      ctx.modal &&
+      ctx.modal.type !== 'tunnel' &&
+      ['payment', 'tickets', 'my-tickets', 'station'].includes(ctx.modal.type)
+    ) {
+      ctx.modal = null;
+    }
+    if (!ctx.modal && !hidden) {
+      const hand = view.canAct ? view.you?.hand ?? [] : [];
+      ctx.modal = {
+        type: 'tunnel',
+        actorId: view.pendingTunnel.playerId,
+        routeId: view.pendingTunnel.routeId,
+        extraNeeded: view.pendingTunnel.extraNeeded,
+        selection: cardsToSelection(suggestTunnelPayment(view.pendingTunnel, hand)),
+      };
+    } else if (
+      ctx.modal?.type === 'tunnel' &&
+      ctx.modal.actorId !== view.pendingTunnel.playerId
+    ) {
+      ctx.modal = null;
+    }
+  } else if (ctx.modal?.type === 'tunnel') {
+    ctx.modal = null;
+  }
+
+  if (
+    ctx.stationMode &&
+    (view.phase !== 'playing' || !view.canAct || view.drawsThisTurn > 0 || hidden)
+  ) {
+    ctx.stationMode = false;
+  }
 
   const blocking =
-    ctx.modal && ['rules', 'confirm', 'my-tickets', 'results', 'payment'].includes(ctx.modal.type);
+    ctx.modal &&
+    ['rules', 'confirm', 'my-tickets', 'results', 'payment', 'tunnel', 'station'].includes(
+      ctx.modal.type,
+    );
 
   if (!hidden && view.canAct && !blocking) {
     if (view.phase === 'setup' || view.phase === 'ticket-choice') {
@@ -330,6 +408,7 @@ function render() {
     ctx.ticketViewIds = [];
     ctx.ticketChoice = null;
     ctx.autoTicket = false;
+    ctx.stationMode = false;
     motionBaseline = null;
     if (ctx.resultsTimer) {
       clearTimeout(ctx.resultsTimer);
@@ -411,12 +490,14 @@ function render() {
     suppressCuesOnce = false;
   }
   document.body.dataset.screen = ctx.screen;
-  document.title =
-    ctx.screen === 'game'
-      ? 'Partita in corso — Ticket to Ride USA'
-      : ctx.screen === 'lobby'
-        ? 'Stanza privata — Ticket to Ride USA'
-        : 'Ticket to Ride — USA';
+  if (ctx.screen === 'game' && vc) {
+    const def = clientGame(vc.view.game);
+    document.title = `Partita in corso — Ticket to Ride ${def.label}`;
+  } else if (ctx.screen === 'lobby') {
+    document.title = 'Stanza privata — Ticket to Ride';
+  } else {
+    document.title = 'Ticket to Ride — USA';
+  }
   if (ctx.screen === 'home') startHomeRooms();
   else stopHomeRooms();
   renderModalOnly(vc);
@@ -449,8 +530,14 @@ function openModal(modal, { focus = true } = {}) {
   renderModalOnly(gameContext(), { forceFocus: focus });
 }
 
+function openRules() {
+  ctx.rulesTab = activeGameId() === 'europe' ? 'europe' : 'usa';
+  openModal({ type: 'rules' });
+}
+
 function closeModal() {
   if (ctx.modal?.type === 'tickets') return;
+  if (ctx.modal?.type === 'tunnel') return;
   if (ctx.modal?.type === 'results') ctx.resultsDismissed = true;
   ctx.modal = null;
   const vc = gameContext();
@@ -865,6 +952,7 @@ async function dispatchAction(action) {
       toast(error.message ?? 'Azione non valida.', 'error');
       return;
     }
+    ctx.stationMode = false;
     if (action.type === 'KEEP_INITIAL_TICKETS' || action.type === 'KEEP_TICKETS') {
       ctx.autoTicket = game.phase !== 'setup';
     }
@@ -885,14 +973,14 @@ async function dispatchAction(action) {
       ctx.local.revealed = !ctx.local.privacy;
     } else if (afterActor !== beforeActor) {
       if (justCompleted.length > 0) {
-        if (ctx.modal?.type === 'payment' || ctx.modal?.type === 'tickets') ctx.modal = null;
+        if (['payment', 'tickets', 'tunnel', 'station'].includes(ctx.modal?.type)) ctx.modal = null;
         saveLocal();
         holdCompletedView(game, actorForAction, afterActor);
         return;
       }
       ctx.local.revealed = !ctx.local.privacy;
     }
-    if (ctx.modal?.type === 'payment' || ctx.modal?.type === 'tickets') ctx.modal = null;
+    if (['payment', 'tickets', 'tunnel', 'station'].includes(ctx.modal?.type)) ctx.modal = null;
     saveLocal();
     render();
     return;
@@ -907,7 +995,8 @@ async function dispatchAction(action) {
     if (action.type === 'KEEP_INITIAL_TICKETS' || action.type === 'KEEP_TICKETS') {
       ctx.autoTicket = true;
     }
-    if (ctx.modal?.type === 'payment' || ctx.modal?.type === 'tickets') ctx.modal = null;
+    ctx.stationMode = false;
+    if (['payment', 'tickets', 'tunnel', 'station'].includes(ctx.modal?.type)) ctx.modal = null;
     ingestOnlinePayload(payload);
     painted = true;
   } catch (error) {
@@ -940,7 +1029,11 @@ function handleRouteClick(routeId) {
     toast('Le tratte si occupano durante il proprio turno.', 'info');
     return;
   }
-  const route = ROUTES.find((candidate) => candidate.id === routeId);
+  const wasStationMode = ctx.stationMode;
+  ctx.stationMode = false;
+  if (wasStationMode) render();
+  const def = clientGame(view.game);
+  const route = def.routeById(routeId);
   if (!route) return;
   const ownerId = view.routes[route.id];
   if (ownerId) {
@@ -956,7 +1049,7 @@ function handleRouteClick(routeId) {
     return;
   }
   if (route.pairId) {
-    const sibling = ROUTES.find(
+    const sibling = def.routes.find(
       (candidate) => candidate.pairId === route.pairId && candidate.id !== route.id,
     );
     const siblingOwner = sibling ? view.routes[sibling.id] : null;
@@ -990,7 +1083,7 @@ function handleRouteClick(routeId) {
 }
 
 function selectedPaymentCards(modal, view) {
-  const route = ROUTES.find((candidate) => candidate.id === modal.routeId);
+  const route = clientGame(view?.game).routeById(modal.routeId);
   const hand = view?.you?.hand ?? [];
   if (!route) return { route: null, hand, cards: [] };
   const cards = [];
@@ -1004,7 +1097,7 @@ function changePayment(card, delta) {
   const vc = gameContext();
   if (!vc || ctx.modal?.type !== 'payment') return;
   const { view } = vc;
-  const route = ROUTES.find((candidate) => candidate.id === ctx.modal.routeId);
+  const route = clientGame(view.game).routeById(ctx.modal.routeId);
   if (!route) return;
   const hand = view.you?.hand ?? [];
   const available = hand.filter((entry) => entry === card).length;
@@ -1012,9 +1105,11 @@ function changePayment(card, delta) {
   const current = selection[card] ?? 0;
   const { cards } = selectedPaymentCards(ctx.modal, view);
   const total = cards.length;
+  const colorMax = Math.max(0, route.length - (route.locoSpaces ?? 0));
 
   if (delta > 0) {
-    if (total >= route.length || current >= available) return;
+    const max = card === 'locomotive' ? available : Math.min(available, colorMax);
+    if (total >= route.length || current >= max) return;
     if (route.color === 'grey' && card !== 'locomotive') {
       for (const other of Object.keys(selection)) {
         if (other !== 'locomotive' && other !== card) selection[other] = 0;
@@ -1032,7 +1127,7 @@ function changePayment(card, delta) {
 function resetPayment() {
   const vc = gameContext();
   if (!vc || ctx.modal?.type !== 'payment') return;
-  const route = ROUTES.find((candidate) => candidate.id === ctx.modal.routeId);
+  const route = clientGame(vc.view.game).routeById(ctx.modal.routeId);
   if (!route) return;
   ctx.modal.selection = defaultPaymentSelection(route, vc.view.you?.hand ?? []);
   playSound('select');
@@ -1051,6 +1146,166 @@ function confirmPayment() {
   }
   ctx.modal = null;
   dispatchAction({ type: 'CLAIM_ROUTE', routeId: route.id, cards });
+}
+
+function toggleStation() {
+  const vc = gameContext();
+  if (!vc || vc.hidden) return;
+  const { view } = vc;
+  const def = clientGame(view.game);
+  if (!def.rules.stations) return;
+  const me = view.players.find((player) => player.id === vc.youId);
+  if (
+    view.phase !== 'playing' ||
+    !view.canAct ||
+    view.drawsThisTurn > 0 ||
+    !me ||
+    me.stationsLeft <= 0
+  ) {
+    ctx.stationMode = false;
+    render();
+    return;
+  }
+  ctx.stationMode = !ctx.stationMode;
+  playSound('select');
+  render();
+}
+
+function pickStationCity(cityId) {
+  const vc = gameContext();
+  if (!vc || vc.hidden || !ctx.stationMode) return;
+  const { view } = vc;
+  const def = clientGame(view.game);
+  if (!def.rules.stations) return;
+  const city = def.cityById(cityId);
+  if (!city) return;
+  const me = view.players.find((player) => player.id === vc.youId);
+  if (view.phase !== 'playing' || !view.canAct || view.drawsThisTurn > 0) {
+    ctx.stationMode = false;
+    render();
+    return;
+  }
+  if (!me || me.stationsLeft <= 0) {
+    toast('Non hai più stazioni disponibili.', 'error');
+    ctx.stationMode = false;
+    render();
+    return;
+  }
+  if (view.stationCities?.[cityId]) {
+    toast('Questa città ha già una stazione.', 'error');
+    return;
+  }
+  const cost = def.rules.stationCosts[def.rules.stationsPerPlayer - me.stationsLeft] ?? 1;
+  const hand = view.you?.hand ?? [];
+  ctx.stationMode = false;
+  playSound('select');
+  render();
+  openModal({
+    type: 'station',
+    cityId,
+    cost,
+    actorId: me.id,
+    selection: cardsToSelection(suggestStationPayment(hand, cost)),
+  });
+}
+
+function changeStation(card, delta) {
+  const vc = gameContext();
+  if (!vc || ctx.modal?.type !== 'station') return;
+  const hand = vc.view.you?.hand ?? [];
+  const available = hand.filter((entry) => entry === card).length;
+  const cost = ctx.modal.cost ?? 1;
+  const selection = { ...ctx.modal.selection };
+  const current = selection[card] ?? 0;
+  const total = Object.values(selection).reduce((sum, value) => sum + value, 0);
+
+  if (delta > 0) {
+    if (total >= cost || current >= available) return;
+    if (cost > 1 && card !== 'locomotive') {
+      for (const other of Object.keys(selection)) {
+        if (other !== 'locomotive' && other !== card) selection[other] = 0;
+      }
+    }
+    selection[card] = current + 1;
+  } else {
+    selection[card] = Math.max(0, current - 1);
+  }
+  ctx.modal.selection = selection;
+  playSound('select');
+  renderModalOnly(vc);
+}
+
+function confirmStation() {
+  const vc = gameContext();
+  if (!vc || ctx.modal?.type !== 'station') return;
+  const hand = vc.view.you?.hand ?? [];
+  const cost = ctx.modal.cost ?? 1;
+  const cards = [];
+  for (const [card, count] of Object.entries(ctx.modal.selection ?? {})) {
+    for (let index = 0; index < count; index++) cards.push(card);
+  }
+  const validation = validateStationChoice(hand, cost, cards);
+  if (!validation.ok) {
+    toast(validation.error ?? 'La scelta delle carte non è valida.', 'error');
+    return;
+  }
+  const cityId = ctx.modal.cityId;
+  ctx.modal = null;
+  playSound('keep');
+  dispatchAction({ type: 'BUILD_STATION', cityId, cards });
+}
+
+function selectedTunnelCards(modal, view) {
+  const cards = [];
+  for (const [card, count] of Object.entries(modal.selection ?? {})) {
+    for (let index = 0; index < count; index++) cards.push(card);
+  }
+  return { pending: view?.pendingTunnel ?? null, cards };
+}
+
+function changeTunnel(card, delta) {
+  const vc = gameContext();
+  if (!vc || ctx.modal?.type !== 'tunnel' || !vc.view.pendingTunnel) return;
+  const hand = vc.view.you?.hand ?? [];
+  const available = hand.filter((entry) => entry === card).length;
+  const extra = vc.view.pendingTunnel.extraNeeded;
+  const selection = { ...ctx.modal.selection };
+  const current = selection[card] ?? 0;
+  const { cards } = selectedTunnelCards(ctx.modal, vc.view);
+  const total = cards.length;
+
+  if (delta > 0) {
+    if (total >= extra || current >= available) return;
+    selection[card] = current + 1;
+  } else {
+    selection[card] = Math.max(0, current - 1);
+  }
+  ctx.modal.selection = selection;
+  playSound('select');
+  renderModalOnly(vc);
+}
+
+function confirmTunnel() {
+  const vc = gameContext();
+  if (!vc || ctx.modal?.type !== 'tunnel' || !vc.view.pendingTunnel) return;
+  const { cards } = selectedTunnelCards(ctx.modal, vc.view);
+  const validation = validateTunnelChoice(
+    vc.view.pendingTunnel,
+    vc.view.you?.hand ?? [],
+    cards,
+  );
+  if (!validation.ok) {
+    toast(validation.error ?? 'La scelta delle carte non è valida.', 'error');
+    return;
+  }
+  ctx.modal = null;
+  dispatchAction({ type: 'RESOLVE_TUNNEL', pay: cards });
+}
+
+function abandonTunnel() {
+  if (!gameContext() || ctx.modal?.type !== 'tunnel') return;
+  ctx.modal = null;
+  dispatchAction({ type: 'RESOLVE_TUNNEL', abandon: true });
 }
 
 function toggleTicket(ticketId) {
@@ -1109,7 +1364,7 @@ async function copyText(text, message) {
 /* ------------------------------------------------------------------ */
 
 document.addEventListener('click', async (event) => {
-  const actionEl = event.target.closest('[data-action], [data-route-id]');
+  const actionEl = event.target.closest('[data-action], [data-route-id], [data-city-id]');
   if (!actionEl) {
     if (!event.target.closest('details.menu')) closeMenus();
     return;
@@ -1118,6 +1373,11 @@ document.addEventListener('click', async (event) => {
   const routeId = actionEl.dataset.routeId;
   if (routeId) {
     handleRouteClick(routeId);
+    return;
+  }
+
+  if (actionEl.dataset.cityId) {
+    pickStationCity(actionEl.dataset.cityId);
     return;
   }
 
@@ -1138,8 +1398,15 @@ document.addEventListener('click', async (event) => {
       }
       break;
     case 'open-rules':
-      openModal({ type: 'rules' });
+      openRules();
       break;
+    case 'rules-tab': {
+      const tab = actionEl.dataset.tab === 'europe' ? 'europe' : 'usa';
+      ctx.rulesTab = tab;
+      playSound('select');
+      renderModalOnly(gameContext());
+      break;
+    }
     case 'close-modal':
       closeModal();
       break;
@@ -1282,6 +1549,39 @@ document.addEventListener('click', async (event) => {
     case 'draw-tickets':
       await dispatchAction({ type: 'DRAW_TICKETS' });
       break;
+    case 'toggle-station':
+      toggleStation();
+      break;
+    case 'pick-station-city':
+      pickStationCity(actionEl.dataset.cityId);
+      break;
+    case 'station-inc':
+      changeStation(actionEl.dataset.card, 1);
+      break;
+    case 'station-dec':
+      changeStation(actionEl.dataset.card, -1);
+      break;
+    case 'station-confirm':
+      confirmStation();
+      break;
+    case 'station-cancel':
+      ctx.modal = null;
+      ctx.stationMode = false;
+      playSound('select');
+      render();
+      break;
+    case 'tunnel-inc':
+      changeTunnel(actionEl.dataset.card, 1);
+      break;
+    case 'tunnel-dec':
+      changeTunnel(actionEl.dataset.card, -1);
+      break;
+    case 'tunnel-pay':
+      confirmTunnel();
+      break;
+    case 'tunnel-abandon':
+      abandonTunnel();
+      break;
     case 'open-tickets':
       openModal({ type: 'my-tickets' });
       break;
@@ -1409,8 +1709,15 @@ document.addEventListener('keydown', (event) => {
     (event.target.matches('input, textarea, select') || event.target.isContentEditable);
 
   if (event.key === 'Escape') {
-    if (ctx.modal) closeModal();
-    else closeMenus();
+    if (ctx.modal) {
+      closeModal();
+    } else if (ctx.stationMode) {
+      ctx.stationMode = false;
+      playSound('select');
+      render();
+    } else {
+      closeMenus();
+    }
     return;
   }
 
@@ -1420,7 +1727,7 @@ document.addEventListener('keydown', (event) => {
     const veiled = ctx.screen === 'game' && gameContext()?.hidden;
     if (veiled) return;
     event.preventDefault();
-    openModal({ type: 'rules' });
+    openRules();
     return;
   }
 
@@ -1429,6 +1736,12 @@ document.addEventListener('keydown', (event) => {
     if (route) {
       event.preventDefault();
       handleRouteClick(route.dataset.routeId);
+      return;
+    }
+    const city = event.target.closest('[data-action="pick-station-city"]');
+    if (city) {
+      event.preventDefault();
+      pickStationCity(city.dataset.cityId);
     }
   }
 });

@@ -7,9 +7,9 @@ const round1 = (value) => Number(value.toFixed(1));
 
 // Arco tratteggiato che dà l'idea del viaggio tra due città: linea
 // leggermente incurvata (non il percorso ferroviario reale).
-export function ticketArc(fromId, toId, { curveAmount = 0.06 } = {}) {
-  const a = CITY_POINTS.get(fromId);
-  const b = CITY_POINTS.get(toId);
+export function ticketArc(fromId, toId, { curveAmount = 0.06, points = CITY_POINTS } = {}) {
+  const a = points.get(fromId);
+  const b = points.get(toId);
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const length = Math.hypot(dx, dy) || 1;

@@ -17,6 +17,16 @@ function handColorOrder(hand) {
 
 export function eligibleCardTypes(route, hand) {
   const counts = countCards(hand);
+  const locoSpaces = route.locoSpaces ?? 0;
+
+  // Su un traghetto le locomotive obbligatorie occupano tutti gli spazi:
+  // nessuna carta colorata può sostituirle.
+  if (locoSpaces >= route.length) {
+    return (counts.locomotive ?? 0) > 0
+      ? [{ card: 'locomotive', available: counts.locomotive }]
+      : [];
+  }
+
   const colors =
     route.color === 'grey'
       ? handColorOrder(hand)
@@ -62,9 +72,10 @@ export function suggestPayment(route, hand) {
     if (!best || available > best.available) best = { color, available };
   }
   if (best) {
+    const used = Math.min(best.available, colorNeed);
     return [
-      ...Array(best.available).fill(best.color),
-      ...Array(need - best.available).fill('locomotive'),
+      ...Array(used).fill(best.color),
+      ...Array(need - used).fill('locomotive'),
     ];
   }
 
@@ -102,6 +113,130 @@ export function validatePaymentChoice(route, hand, cards) {
     }
   } else if ([...nonWild].some((card) => card !== route.color)) {
     return { ok: false, error: 'Questa tratta richiede carte del suo colore o locomotive.' };
+  }
+
+  return { ok: true, error: null };
+}
+
+export function stationCardTypes(hand) {
+  const counts = countCards(hand);
+  const types = handColorOrder(hand).map((card) => ({ card, available: counts[card] }));
+  if ((counts.locomotive ?? 0) > 0) {
+    types.push({ card: 'locomotive', available: counts.locomotive });
+  }
+  return types;
+}
+
+export function suggestStationPayment(hand, cost) {
+  const counts = countCards(hand);
+  if (hand.length < cost) return null;
+  const colors = handColorOrder(hand);
+  const exact = colors.find((color) => counts[color] >= cost);
+  if (exact) return Array(cost).fill(exact);
+
+  const locomotives = counts.locomotive ?? 0;
+  let best = null;
+  for (const color of colors) {
+    const used = Math.min(counts[color], cost);
+    if (used + locomotives < cost) continue;
+    if (!best || used > best.used) best = { color, used };
+  }
+  if (best) {
+    return [
+      ...Array(best.used).fill(best.color),
+      ...Array(cost - best.used).fill('locomotive'),
+    ];
+  }
+  if (locomotives >= cost) return Array(cost).fill('locomotive');
+  return null;
+}
+
+export function validateStationChoice(hand, cost, cards) {
+  if (!Array.isArray(cards) || cards.length !== cost) {
+    return {
+      ok: false,
+      error: `Una stazione costa esattamente ${cost} ${cost === 1 ? 'carta' : 'carte'}.`,
+    };
+  }
+
+  const available = countCards(hand);
+  const used = Object.create(null);
+  for (const card of cards) {
+    used[card] = (used[card] ?? 0) + 1;
+    if (used[card] > (available[card] ?? 0)) {
+      return { ok: false, error: 'Hai scelto più carte di quante ne possiedi.' };
+    }
+  }
+
+  if (cost > 1) {
+    const nonWild = new Set(cards.filter((card) => card !== 'locomotive'));
+    if (nonWild.size > 1) {
+      return {
+        ok: false,
+        error: 'Per una stazione con più carte serve un solo colore; le locomotive sono jolly.',
+      };
+    }
+  }
+
+  return { ok: true, error: null };
+}
+
+export function tunnelCardTypes(pending, hand) {
+  if (!pending) return [];
+  const counts = countCards(hand);
+  const types = [];
+  if (pending.baseColor !== 'locomotive' && (counts[pending.baseColor] ?? 0) > 0) {
+    types.push({ card: pending.baseColor, available: counts[pending.baseColor] });
+  }
+  if ((counts.locomotive ?? 0) > 0) {
+    types.push({ card: 'locomotive', available: counts.locomotive });
+  }
+  return types;
+}
+
+export function suggestTunnelPayment(pending, hand) {
+  if (!pending) return null;
+  const extra = pending.extraNeeded;
+  const counts = countCards(hand);
+  const locomotives = counts.locomotive ?? 0;
+
+  if (pending.baseColor === 'locomotive') {
+    return locomotives >= extra ? Array(extra).fill('locomotive') : null;
+  }
+
+  const own = counts[pending.baseColor] ?? 0;
+  const used = Math.min(own, extra);
+  if (used + locomotives < extra) return null;
+  return [
+    ...Array(used).fill(pending.baseColor),
+    ...Array(extra - used).fill('locomotive'),
+  ];
+}
+
+export function validateTunnelChoice(pending, hand, cards) {
+  if (!pending) return { ok: false, error: 'Nessuna galleria da completare.' };
+  const extra = pending.extraNeeded;
+  if (!Array.isArray(cards) || cards.length !== extra) {
+    return { ok: false, error: `Servono esattamente ${extra} carte in più.` };
+  }
+
+  const available = countCards(hand);
+  const used = Object.create(null);
+  for (const card of cards) {
+    used[card] = (used[card] ?? 0) + 1;
+    if (used[card] > (available[card] ?? 0)) {
+      return { ok: false, error: 'Hai scelto più carte di quante ne possiedi.' };
+    }
+  }
+
+  if (cards.some((card) => card !== pending.baseColor && card !== 'locomotive')) {
+    return {
+      ok: false,
+      error:
+        pending.baseColor === 'locomotive'
+          ? 'Per questa galleria servono solo locomotive.'
+          : 'Per la galleria servono carte del colore base o locomotive.',
+    };
   }
 
   return { ok: true, error: null };

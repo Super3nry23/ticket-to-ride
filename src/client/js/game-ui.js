@@ -1,10 +1,9 @@
 import {
   COLOR_NAMES,
   PLAYER_COLORS,
-  ROUTES,
   ROUTE_POINTS,
-  cityById,
 } from '../../engine/data.js';
+import { clientGame } from './games.js';
 import { renderBoard } from './board.js';
 import { cardArtMarkup, cardBackSvg, wagonSvg } from './card-art.js';
 import { TICKET_COLORS } from './ticket-layer.js';
@@ -13,8 +12,12 @@ import { icon } from './icons.js';
 import { getSoundVolume, isSoundEnabled } from './sound.js';
 import {
   eligibleCardTypes,
+  stationCardTypes,
   suggestPayment,
+  tunnelCardTypes,
   validatePaymentChoice,
+  validateStationChoice,
+  validateTunnelChoice,
 } from './payment.js';
 
 const COLOR_HEX = {
@@ -37,7 +40,9 @@ const PLAYER_NAME = new Map(PLAYER_COLORS.map((color) => [color.id, color.name])
 const CARD_ORDER = ['locomotive', 'purple', 'white', 'blue', 'yellow', 'orange', 'black', 'red', 'green'];
 
 const playerOf = (view, id) => view.players.find((player) => player.id === id) ?? null;
-const cityName = (id) => cityById(id)?.name ?? id;
+const defOf = (view) => clientGame(view?.game);
+const cityName = (view, id) => defOf(view).cityById(id)?.name ?? id;
+const gameMark = (view) => (defOf(view).id === 'usa' ? 'USA' : defOf(view).label);
 const playerColor = (player) => PLAYER_HEX.get(player?.colorId) ?? '#d95c48';
 const playerColorName = (player) => PLAYER_NAME.get(player?.colorId) ?? 'Giocatore';
 const cardLabel = (card) => (card === 'locomotive' ? 'Locomotiva' : COLOR_NAMES[card] ?? card);
@@ -105,7 +110,9 @@ function menuVolume() {
 }
 
 function gamebar(view, vc, ctx) {
+  const def = defOf(view);
   const actor = playerOf(view, view.actingPlayerId);
+  const me = view.you ? playerOf(view, view.you.id) : null;
   const phase =
     view.phase === 'game-over'
       ? 'Partita conclusa'
@@ -115,10 +122,16 @@ function gamebar(view, vc, ctx) {
           ? 'Scelta biglietti'
           : 'In viaggio';
   const mode = vc.local ? 'Partita locale' : `Stanza ${ctx.online?.code ?? ''}`;
+  const canBuildStation =
+    def.rules.stations &&
+    view.phase === 'playing' &&
+    view.canAct &&
+    view.drawsThisTurn === 0 &&
+    Boolean(me && me.stationsLeft > 0);
   return `<header class="gamebar">
     <div class="brand brand--small">
       <span class="brand-mark">${icon('train', 19)}</span>
-      <span class="brand-text">Ticket to Ride <em>USA</em></span>
+      <span class="brand-text">Ticket to Ride <em>${esc(def.label)}</em></span>
     </div>
     <div class="gamebar-status">
       <span class="status-chip">${icon(vc.local ? 'users' : 'wifi', 14)} ${esc(mode)}</span>
@@ -129,6 +142,7 @@ function gamebar(view, vc, ctx) {
         : ''}
     </div>
     <div class="gamebar-actions">
+      ${canBuildStation ? `<button class="btn btn--small station-btn ${ctx.stationMode ? 'btn--gold' : 'btn--soft'}" data-action="toggle-station" aria-pressed="${Boolean(ctx.stationMode)}">${icon('home', 15)} Stazione <b>${me.stationsLeft}</b></button>` : ''}
       ${view.phase === 'game-over' ? `<button class="btn btn--small btn--gold" data-action="show-results">${icon('trophy', 15)} Risultati</button>` : ''}
       ${soundToggle()}
       <button class="iconbtn" data-action="open-rules" aria-label="Regole" title="Regole">${icon('book', 19)}</button>
@@ -156,6 +170,7 @@ function playerStat(name, value, label, kind) {
 }
 
 function playersPanel(view, vc) {
+  const def = defOf(view);
   const resultsById = new Map((view.results?.players ?? []).map((p) => [p.id, p]));
   const rows = view.players
     .map((player) => {
@@ -172,8 +187,9 @@ function playersPanel(view, vc) {
             ${playerStat('train', player.trains, `${player.trains} ${plural(player.trains, 'vagone rimasto', 'vagoni rimasti')}`, 'trains')}
             ${playerStat('cards', player.handCount, `${player.handCount} ${plural(player.handCount, 'carta in mano', 'carte in mano')}`, 'cards')}
             ${playerStat('ticket', player.ticketCount, `${player.ticketCount} ${plural(player.ticketCount, 'biglietto destinazione', 'biglietti destinazione')}`, 'tickets')}
+            ${def.rules.stations ? playerStat('home', player.stationsLeft, `${player.stationsLeft} ${plural(player.stationsLeft, 'stazione disponibile', 'stazioni disponibili')}`, 'stations') : ''}
           </div>
-          <span class="train-meter" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, (player.trains / 45) * 100))}%"></i></span>
+          <span class="train-meter" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, (player.trains / def.rules.trainsPerPlayer) * 100))}%"></i></span>
         </div>
         <div class="player-score" data-fx="score-${player.id}">${shownScore}</div>
       </div>`;
@@ -206,7 +222,7 @@ function ticketsViewer(ctx, vc) {
       const complete = Boolean(ticket.completed);
       const color = TICKET_COLORS[index % TICKET_COLORS.length];
       return `<button type="button" class="ticket-chip ${active ? 'is-active' : ''} ${complete ? 'is-complete' : ''}" data-action="ticket-view" data-ticket-id="${ticket.id}" aria-pressed="${active}" title="${active ? 'Nascondi dalla mappa' : 'Mostra sulla mappa'}${complete ? ' · Destinazione completata' : ''}" style="--tc:${color}">
-        <span class="ticket-chip-cities">${esc(cityName(ticket.from))} ${icon('arrowRight', 13)} ${esc(cityName(ticket.to))}</span>
+        <span class="ticket-chip-cities">${esc(cityName(view, ticket.from))} ${icon('arrowRight', 13)} ${esc(cityName(view, ticket.to))}</span>
         <span class="ticket-chip-side">
           <span class="ticket-chip-pts">${ticket.points} pt</span>
           ${complete ? `<span class="ticket-chip-done" title="Destinazione completata" aria-label="Destinazione completata">${icon('check', 11)} fatta</span>` : ''}
@@ -353,7 +369,10 @@ export function renderGame(vc, ctx) {
       ? view.you?.initialOptions ?? []
       : view.you?.pendingTickets ?? []
     : [];
-  const boardOptions = { hidden: vc.hidden };
+  const boardOptions = {
+    hidden: vc.hidden,
+    stationMode: Boolean(ctx.stationMode && !vc.hidden && view.canAct),
+  };
   if (choiceTickets.length) {
     boardOptions.ticketChoice = {
       tickets: choiceTickets,
@@ -410,22 +429,22 @@ function modalShell({ title, eyebrow = '', body, footer = '', wide = false, tone
   </div>`;
 }
 
-function ticketCard(ticket, selected, interactive = true, color = '#d95c48') {
+function ticketCard(view, ticket, selected, interactive = true, color = '#d95c48') {
   const tag = interactive ? 'button' : 'div';
   const attrs = interactive
     ? `type="button" data-action="ticket-toggle" data-ticket-id="${ticket.id}" aria-pressed="${selected}"`
     : '';
   return `<${tag} class="ticket-card ${selected ? 'is-selected' : ''} ${interactive ? '' : 'is-static'}" ${attrs} style="--tc:${color}">
     <span class="ticket-card-face">
-      <span class="ticket-card-head"><span>Ticket to Ride</span><span>USA</span></span>
+      <span class="ticket-card-head"><span>Ticket to Ride</span><span>${esc(gameMark(view))}</span></span>
       <span class="ticket-card-route">
-        <b>${esc(cityName(ticket.from))}</b>
+        <b>${esc(cityName(view, ticket.from))}</b>
         <svg class="ticket-card-link" viewBox="0 0 96 22" aria-hidden="true">
           <path d="M7 16 Q48 -6 89 16"/>
           <circle cx="7" cy="16" r="2.6"/>
           <circle cx="89" cy="16" r="2.6"/>
         </svg>
-        <b>${esc(cityName(ticket.to))}</b>
+        <b>${esc(cityName(view, ticket.to))}</b>
       </span>
       <span class="ticket-card-foot">
         <span class="ticket-card-pts">${ticket.points}<small>pt</small></span>
@@ -445,6 +464,7 @@ function ticketStrip(ctx, view, tickets) {
   const cards = tickets
     .map((ticket, index) =>
       ticketCard(
+        view,
         ticket,
         selected.has(ticket.id),
         true,
@@ -466,10 +486,13 @@ function ticketStrip(ctx, view, tickets) {
 function paymentModal(ctx, vc) {
   const { view } = vc;
   if (!view?.you) return '';
-  const route = ROUTES.find((candidate) => candidate.id === ctx.modal.routeId);
+  const def = defOf(view);
+  const route = def.routeById(ctx.modal.routeId);
   if (!route) return '';
   const hand = view.you.hand ?? [];
   const types = eligibleCardTypes(route, hand);
+  const locoSpaces = route.locoSpaces ?? 0;
+  const colorMax = Math.max(0, route.length - locoSpaces);
   const selection = ctx.modal.selection ?? {};
   const cards = [];
   for (const type of types) {
@@ -483,10 +506,12 @@ function paymentModal(ctx, vc) {
   const previewColor =
     nonWild.length === 1 ? COLOR_HEX[nonWild[0]] : cards.every((card) => card === 'locomotive') && cards.length > 0 ? COLOR_HEX.locomotive : COLOR_HEX.grey;
   const colorLabel = route.color === 'grey' ? 'Grigia' : COLOR_NAMES[route.color];
+  const kind = route.type === 'tunnel' ? 'Galleria' : route.type === 'ferry' ? 'Traghetto' : '';
   const rows = types
     .map(({ card, available }) => {
       const amount = selection[card] ?? 0;
-      const plusDisabled = total >= route.length || amount >= available;
+      const maxCount = card === 'locomotive' ? available : Math.min(available, colorMax);
+      const plusDisabled = total >= route.length || amount >= maxCount;
       return `<div class="pay-row">
         <span class="mini-card" style="--c:${COLOR_HEX[card]}">${wagonSvg(card, { className: 'mini-wagon' })}</span>
         <span class="pay-name">${esc(cardLabel(card))}<small>${available} in mano</small></span>
@@ -499,18 +524,37 @@ function paymentModal(ctx, vc) {
     })
     .join('');
 
+  const locoNote = locoSpaces > 0
+    ? `<p class="route-required">${icon('alert', 13)} ${locoSpaces} ${plural(locoSpaces, 'locomotiva obbligatoria', 'locomotive obbligatorie')} per questo traghetto.</p>`
+    : '';
+  const tunnelNote = route.type === 'tunnel'
+    ? `<p class="route-required">${icon('info', 13)} È una galleria: dopo il pagamento base rivelerai 3 carte e potresti dover aggiungere carte.</p>`
+    : '';
+  const payNote = locoSpaces > 0
+    ? `Le locomotive indicate dai simboli sono obbligatorie e non si possono sostituire. Per gli altri spazi valgono le regole normali.`
+    : `Le locomotive valgono come qualsiasi colore. Su una tratta grigia puoi usare un solo colore, più locomotive.`;
+  const paymentRule =
+    locoSpaces >= route.length
+      ? 'solo locomotive'
+      : route.color === 'grey'
+        ? locoSpaces > 0
+          ? 'un solo colore + locomotive'
+          : 'un solo colore'
+        : `carte ${colorLabel.toLowerCase()} o locomotive`;
   const body = `<div class="pay-route">
       <div class="pay-route-main">
-        <span class="route-pill" style="--c:${COLOR_HEX[route.color]}">${esc(colorLabel)}</span>
-        <h3>${esc(cityName(route.a))} ${icon('arrowRight', 17)} ${esc(cityName(route.b))}</h3>
-        <p>${route.length} ${plural(route.length, 'vagone', 'vagoni')} · ${points} ${plural(points, 'punto', 'punti')} · ${route.color === 'grey' ? 'un solo colore' : `carte ${colorLabel.toLowerCase()} o locomotive`}</p>
+        <span class="route-pill" style="--c:${COLOR_HEX[route.color]}">${esc(kind || colorLabel)}</span>
+        <h3>${esc(cityName(view, route.a))} ${icon('arrowRight', 17)} ${esc(cityName(view, route.b))}</h3>
+        <p>${route.length} ${plural(route.length, 'vagone', 'vagoni')} · ${points} ${plural(points, 'punto', 'punti')} · ${paymentRule}</p>
+        ${locoNote}
+        ${tunnelNote}
       </div>
       <div class="pay-preview" aria-hidden="true">
         ${Array.from({ length: route.length }, () => `<i style="background:${previewColor}"></i>`).join('')}
       </div>
     </div>
     <div class="pay-list">${rows || '<p class="empty-hand">Non hai carte utilizzabili per questa tratta.</p>'}</div>
-    <p class="modal-note">${icon('info', 14)} Le locomotive valgono come qualsiasi colore. Su una tratta grigia puoi usare un solo colore, più locomotive.</p>`;
+    <p class="modal-note">${icon('info', 14)}<span>${payNote}</span></p>`;
   const footer = `<span class="selection-count"><b>${total}</b> / ${route.length} carte ${validation.ok ? icon('check', 14) : ''}</span>
     <div class="sheet-actions">
       <button class="btn btn--quiet btn--small" data-action="payment-auto">Auto</button>
@@ -518,7 +562,7 @@ function paymentModal(ctx, vc) {
     </div>`;
   return modalShell({
     title: 'Paga la tratta',
-    eyebrow: 'Occupa una rotta',
+    eyebrow: kind ? `Occupa una rotta · ${kind}` : 'Occupa una rotta',
     body,
     footer,
     tone: 'payment',
@@ -539,7 +583,7 @@ function myTicketsModal(ctx, vc) {
       const active = (ctx.ticketViewIds ?? []).includes(ticket.id);
       const color = TICKET_COLORS[index % TICKET_COLORS.length];
       return `<button type="button" class="ticket-chip ticket-chip--modal ${active ? 'is-active' : ''}" data-action="ticket-show" data-ticket-id="${ticket.id}" aria-pressed="${active}" style="--tc:${color}">
-        <span class="ticket-chip-cities">${esc(cityName(ticket.from))} ${icon('arrowRight', 13)} ${esc(cityName(ticket.to))}</span>
+        <span class="ticket-chip-cities">${esc(cityName(vc.view, ticket.from))} ${icon('arrowRight', 13)} ${esc(cityName(vc.view, ticket.to))}</span>
         <span class="ticket-chip-side">
           <span class="ticket-chip-pts">${ticket.points} pt</span>
           <span class="ticket-chip-map">${icon(active ? 'eye' : 'route', 13)} ${active ? 'In mappa' : 'Mappa'}</span>
@@ -556,11 +600,187 @@ function myTicketsModal(ctx, vc) {
   });
 }
 
+function tunnelModal(ctx, vc) {
+  const { view } = vc;
+  const pending = view.pendingTunnel;
+  if (!pending) return '';
+  const def = defOf(view);
+  const route = def.routeById(pending.routeId);
+  if (!route) return '';
+  const actor = playerOf(view, pending.playerId);
+  const hand = view.canAct ? view.you?.hand ?? [] : [];
+  const types = tunnelCardTypes(pending, hand);
+  const selection = ctx.modal.selection ?? {};
+  const cards = [];
+  for (const type of types) {
+    const amount = selection[type.card] ?? 0;
+    for (let index = 0; index < amount; index++) cards.push(type.card);
+  }
+  const validation = validateTunnelChoice(pending, hand, cards);
+  const total = cards.length;
+  const baseLabel =
+    pending.baseColor === 'locomotive'
+      ? 'locomotiva'
+      : (COLOR_NAMES[pending.baseColor] ?? pending.baseColor).toLowerCase();
+  const revealed = pending.revealed
+    .map(
+      (card) => `<span class="mini-card tunnel-card" style="--c:${COLOR_HEX[card]}" title="${esc(cardLabel(card))}">${wagonSvg(card, { className: 'mini-wagon' })}</span>`,
+    )
+    .join('');
+  const rows = types
+    .map(({ card, available }) => {
+      const amount = selection[card] ?? 0;
+      const plusDisabled = total >= pending.extraNeeded || amount >= available;
+      return `<div class="pay-row">
+        <span class="mini-card" style="--c:${COLOR_HEX[card]}">${wagonSvg(card, { className: 'mini-wagon' })}</span>
+        <span class="pay-name">${esc(cardLabel(card))}<small>${available} in mano</small></span>
+        <div class="stepper">
+          <button class="stepper-btn" data-action="tunnel-dec" data-card="${card}" ${amount === 0 ? 'disabled' : ''} aria-label="Rimuovi ${esc(cardLabel(card))}">${icon('minus', 14)}</button>
+          <b>${amount}</b>
+          <button class="stepper-btn" data-action="tunnel-inc" data-card="${card}" ${plusDisabled ? 'disabled' : ''} aria-label="Aggiungi ${esc(cardLabel(card))}">${icon('plus', 14)}</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  const controls = view.canAct
+    ? `<div class="pay-list">${rows || '<p class="empty-hand">Non hai le carte necessarie per completare la galleria.</p>'}</div>
+       <p class="modal-note">${icon('info', 14)}<span>Servono carte ${baseLabel} o locomotive. Se rinunci, le carte base restano in mano e il turno termina.</span></p>`
+    : `<p class="tunnel-wait">${icon('clock', 16)} In attesa di ${esc(actor?.name ?? 'un giocatore')}…</p>`;
+
+  const body = `<div class="pay-route">
+      <div class="pay-route-main">
+        <span class="route-pill" style="--c:${COLOR_HEX[route.color]}">Galleria</span>
+        <h3>${esc(cityName(view, route.a))} ${icon('arrowRight', 17)} ${esc(cityName(view, route.b))}</h3>
+        <p>${route.length} ${plural(route.length, 'vagone', 'vagoni')} · pagamento base già scelto</p>
+      </div>
+      <div class="tunnel-revealed" aria-label="Carte rivelate dalla galleria">${revealed || '<span class="tunnel-empty">Mazzo esaurito</span>'}</div>
+    </div>
+    <div class="tunnel-cost">
+      <span>Carte rivelate</span>
+      <b>${pending.revealed.length}</b>
+      <span>da pagare in più</span>
+      <strong>${pending.extraNeeded}</strong>
+    </div>
+    ${controls}`;
+
+  const footer = view.canAct
+    ? `<span class="selection-count"><b>${total}</b> / ${pending.extraNeeded} carte ${validation.ok ? icon('check', 14) : ''}</span>
+       <div class="sheet-actions">
+         <button class="btn btn--quiet" data-action="tunnel-abandon">Rinuncia</button>
+         <button class="btn btn--primary" data-action="tunnel-pay" ${validation.ok ? '' : 'disabled'}>Paga ${pending.extraNeeded} ${plural(pending.extraNeeded, 'carta', 'carte')}</button>
+       </div>`
+    : '';
+
+  return modalShell({
+    title: 'Galleria',
+    eyebrow: 'Carte rivelate',
+    body,
+    footer,
+    tone: 'payment',
+    close: false,
+  });
+}
+
+function stationModal(ctx, vc) {
+  const { view } = vc;
+  const def = defOf(view);
+  const city = def.cityById(ctx.modal.cityId);
+  if (!city) return '';
+  const cost = ctx.modal.cost ?? 1;
+  const hand = view.you?.hand ?? [];
+  const types = stationCardTypes(hand);
+  const selection = ctx.modal.selection ?? {};
+  const cards = [];
+  for (const type of types) {
+    const amount = selection[type.card] ?? 0;
+    for (let index = 0; index < amount; index++) cards.push(type.card);
+  }
+  const validation = validateStationChoice(hand, cost, cards);
+  const total = cards.length;
+  const rows = types
+    .map(({ card, available }) => {
+      const amount = selection[card] ?? 0;
+      const plusDisabled = total >= cost || amount >= available;
+      return `<div class="pay-row">
+        <span class="mini-card" style="--c:${COLOR_HEX[card]}">${wagonSvg(card, { className: 'mini-wagon' })}</span>
+        <span class="pay-name">${esc(cardLabel(card))}<small>${available} in mano</small></span>
+        <div class="stepper">
+          <button class="stepper-btn" data-action="station-dec" data-card="${card}" ${amount === 0 ? 'disabled' : ''} aria-label="Rimuovi ${esc(cardLabel(card))}">${icon('minus', 14)}</button>
+          <b>${amount}</b>
+          <button class="stepper-btn" data-action="station-inc" data-card="${card}" ${plusDisabled ? 'disabled' : ''} aria-label="Aggiungi ${esc(cardLabel(card))}">${icon('plus', 14)}</button>
+        </div>
+      </div>`;
+    })
+    .join('');
+
+  const body = `<div class="pay-route station-route">
+      <div class="pay-route-main">
+        <span class="route-pill" style="--c:${COLOR_HEX.grey}">Stazione</span>
+        <h3>${esc(city.name)}</h3>
+        <p>Costo ${cost} ${plural(cost, 'carta', 'carte')} · la stazione resta sulla città</p>
+      </div>
+      <div class="pay-preview station-preview" aria-hidden="true">
+        ${Array.from({ length: cost }, () => `<i style="background:${COLOR_HEX.locomotive}"></i>`).join('')}
+      </div>
+    </div>
+    <div class="pay-list">${rows || '<p class="empty-hand">Non hai le carte necessarie per costruire una stazione.</p>'}</div>
+    <p class="modal-note">${icon('info', 14)}<span>Con 2 o 3 carte serve un solo colore; le locomotive sono sempre valide. Le stazioni non usate valgono <b>+4 punti</b> a fine partita.</span></p>`;
+  const footer = `<span class="selection-count"><b>${total}</b> / ${cost} ${plural(cost, 'carta', 'carte')} ${validation.ok ? icon('check', 14) : ''}</span>
+    <div class="sheet-actions">
+      <button class="btn btn--quiet btn--small" data-action="station-cancel">Annulla</button>
+      <button class="btn btn--primary" data-action="station-confirm" ${validation.ok ? '' : 'disabled'}>Costruisci la stazione</button>
+    </div>`;
+
+  return modalShell({
+    title: `Stazione a ${city.name}`,
+    eyebrow: 'Costruisci una stazione',
+    body,
+    footer,
+    tone: 'station',
+  });
+}
+
 function resultsModal(ctx, vc) {
-  const results = vc.view?.results;
+  const view = vc.view;
+  const results = view?.results;
   if (!results) return '';
+  const def = defOf(view);
+  const usesStations = def.rules.tieBreak === 'europe';
+  const networkFor = (playerId) => {
+    const network = new Map();
+    for (const route of def.routes) {
+      if (view.routes[route.id] !== playerId) continue;
+      if (!network.has(route.a)) network.set(route.a, []);
+      if (!network.has(route.b)) network.set(route.b, []);
+      network.get(route.a).push(route.b);
+      network.get(route.b).push(route.a);
+    }
+    return network;
+  };
+  const connected = (network, from, to) => {
+    if (from === to) return true;
+    const seen = new Set([from]);
+    const queue = [from];
+    while (queue.length > 0) {
+      const city = queue.shift();
+      for (const next of network.get(city) ?? []) {
+        if (next === to) return true;
+        if (!seen.has(next)) {
+          seen.add(next);
+          queue.push(next);
+        }
+      }
+    }
+    return false;
+  };
+
   const sorted = [...results.players].sort(
-    (a, b) => b.finalScore - a.finalScore || b.completedCount - a.completedCount || b.longestPath - a.longestPath,
+    (a, b) =>
+      b.finalScore - a.finalScore ||
+      b.completedCount - a.completedCount ||
+      (usesStations ? a.stationsUsed - b.stationsUsed : 0) ||
+      b.longestPath - a.longestPath,
   );
   const winnerNames = results.winners.map((id) => sorted.find((p) => p.id === id)?.name).filter(Boolean);
   const title =
@@ -569,24 +789,43 @@ function resultsModal(ctx, vc) {
       : `Vittoria condivisa: ${winnerNames.map(esc).join(' e ')}`;
   const rows = sorted
     .map((result, index) => {
-      const player = playerOf(vc.view, result.id);
+      const player = playerOf(view, result.id);
       const isWinner = results.winners.includes(result.id);
+      const ownNetwork = networkFor(result.id);
       const ticketList = result.tickets
-        .map(
-          (ticket) => `<li class="result-ticket ${ticket.completed ? 'is-ok' : 'is-ko'}">
+        .map((ticket) => {
+          const viaStation =
+            usesStations && ticket.completed && !connected(ownNetwork, ticket.from, ticket.to);
+          return `<li class="result-ticket ${ticket.completed ? 'is-ok' : 'is-ko'}">
             <span>${icon(ticket.completed ? 'check' : 'close', 13)}</span>
-            <span>${esc(cityName(ticket.from))} → ${esc(cityName(ticket.to))}</span>
+            <span>${esc(cityName(view, ticket.from))} → ${esc(cityName(view, ticket.to))}</span>
+            ${viaStation ? `<span class="result-ticket-station" title="Completato grazie a una stazione">${icon('home', 11)} stazione</span>` : ''}
             <b>${ticket.completed ? '+' : '−'}${ticket.points}</b>
-          </li>`,
-        )
+          </li>`;
+        })
         .join('');
+      const borrowedRows = (result.borrowed ?? [])
+        .map((borrow) => {
+          const route = def.routeById(borrow.routeId);
+          const station = def.cityById(borrow.stationCityId);
+          if (!route) return '';
+          return `<li class="result-borrow">${icon('home', 12)} <span>${esc(
+            station?.name ?? borrow.stationCityId,
+          )} · ${esc(cityName(view, route.a))} → ${esc(cityName(view, route.b))}</span></li>`;
+        })
+        .filter(Boolean)
+        .join('');
+      const stationChips = usesStations
+        ? `<span>Stazioni non usate <b>+${result.stationBonus}</b></span>
+           <span>Stazioni usate <b>${result.stationsUsed}</b></span>`
+        : '';
       return `<article class="result-row ${isWinner ? 'is-winner' : ''}" style="--pc:${playerColor(player)}">
         <header class="result-head">
           <span class="result-place">${index + 1}</span>
           <span class="player-dot">${icon('train', 15)}</span>
           <div class="result-name">
             <h3>${esc(result.name)} ${isWinner ? icon('crown', 15) : ''}</h3>
-            <p>${result.completedCount} ${plural(result.completedCount, 'biglietto completato', 'biglietti completati')} · percorso ${result.longestPath}</p>
+            <p>${result.completedCount} ${plural(result.completedCount, 'biglietto completato', 'biglietti completati')} · percorso ${result.longestPath}${usesStations ? ` · ${result.stationsUsed} ${plural(result.stationsUsed, 'stazione usata', 'stazioni usate')}` : ''}</p>
           </div>
           <strong class="result-total">${result.finalScore}</strong>
         </header>
@@ -594,11 +833,23 @@ function resultsModal(ctx, vc) {
           <span>Tratte <b>${result.routePoints}</b></span>
           <span>Biglietti <b>${result.ticketPoints >= 0 ? '+' : ''}${result.ticketPoints}</b></span>
           <span>Percorso più lungo <b>+${result.longestBonus}</b></span>
+          ${stationChips}
         </div>
+        ${usesStations
+          ? `<div class="result-stations">
+              <span class="result-stations-title">${icon('home', 13)} Stazioni</span>
+              <span>Non usate <b>+${result.stationBonus}</b></span>
+              <span>Prese in prestito <b>${result.borrowed?.length ?? 0}</b></span>
+            </div>`
+          : ''}
         <details class="result-tickets">
           <summary>Biglietti (${result.tickets.length})</summary>
           <ul>${ticketList || '<li class="result-ticket">Nessun biglietto.</li>'}</ul>
         </details>
+        ${borrowedRows ? `<details class="result-tickets result-borrowed">
+          <summary>Tratte prese in prestito (${result.borrowed.length})</summary>
+          <ul>${borrowedRows}</ul>
+        </details>` : ''}
       </article>`;
     })
     .join('');
@@ -624,53 +875,116 @@ function resultsModal(ctx, vc) {
   });
 }
 
-function rulesModal() {
+const USA_RULES = `<div class="rules-copy">
+  <section>
+    <h3>Obiettivo</h3>
+    <p>Collega le città dei tuoi biglietti destinazione e costruisci la rete ferroviaria più redditizia. Il punteggio finale somma i punti delle tratte, i biglietti completati (e sottrae quelli mancati) e il bonus per il percorso continuo più lungo.</p>
+  </section>
+  <section>
+    <h3>Preparazione</h3>
+    <ul>
+      <li>Ogni giocatore parte con <b>45 vagoni</b> del proprio colore e <b>4 carte treno</b>.</li>
+      <li>Si pescano <b>3 biglietti destinazione</b>: se ne tengono almeno <b>2</b>; gli scarti tornano in fondo al mazzo.</li>
+      <li>Cinque carte treno restano scoperte. Se ci sono <b>3 locomotive scoperte</b>, vengono subito scartate tutte e cinque e rimpiazzate.</li>
+    </ul>
+  </section>
+  <section>
+    <h3>Il turno</h3>
+    <p>Scegli <b>una</b> delle tre azioni:</p>
+    <ul>
+      <li><b>Pescare 2 carte treno</b> — dal mazzo o tra quelle scoperte. Una locomotiva scoperta vale da sola il turno e può essere presa solo come prima carta.</li>
+      <li><b>Pescare 3 biglietti destinazione</b> — se ne tiene almeno <b>1</b>; gli altri tornano in fondo al mazzo.</li>
+      <li><b>Occupare una tratta</b> — paga il numero di carte indicato dal numero di vagoni, usando il colore della tratta o locomotive. Una tratta grigia accetta un solo colore (più locomotive).</li>
+    </ul>
+  </section>
+  <section>
+    <h3>Tratte doppie</h3>
+    <p>Con <b>2–3 giocatori</b> si può usare solo una delle due tratte parallele. Con <b>4–5 giocatori</b> sono entrambe disponibili, ma mai entrambe allo stesso giocatore.</p>
+  </section>
+  <section>
+    <h3>Punti delle tratte</h3>
+    <div class="rules-table">
+      <span>1 vagone <b>1</b></span><span>2 vagoni <b>2</b></span><span>3 vagoni <b>4</b></span>
+      <span>4 vagoni <b>7</b></span><span>5 vagoni <b>10</b></span><span>6 vagoni <b>15</b></span>
+    </div>
+  </section>
+  <section>
+    <h3>Fine della partita</h3>
+    <p>Quando un giocatore termina il proprio turno con <b>2 vagoni o meno</b>, scatta l'ultimo giro: tutti, compreso chi l'ha fatto partire, giocano ancora una volta. Poi si contano i biglietti e il <b>percorso continuo più lungo</b> (10 punti; in caso di parità li ricevono tutti i pari merito). Il percorso può passare più volte dalla stessa città ma non riusare la stessa tratta.</p>
+    <p>A parità di punti vince chi ha completato più biglietti. Se restano pari, decide il percorso più lungo. In caso di ulteriore parità la vittoria è condivisa.</p>
+  </section>
+  <section>
+    <h3>Privacy e partite locali</h3>
+    <p>In locale il gioco mostra una schermata di passaggio tra i turni, così ogni giocatore può vedere la propria mano senza svelarla. Puoi disattivarla dal menu della partita.</p>
+  </section>
+</div>`;
+
+const EUROPE_RULES = `<div class="rules-copy">
+  <section>
+    <h3>Obiettivo</h3>
+    <p>Collega le destinazioni del tuo biglietto e costruisci la rete più redditizia d'Europa. Somma i punti delle tratte, i biglietti completati (sottraendo quelli mancati), il percorso più lungo e le stazioni non usate.</p>
+  </section>
+  <section>
+    <h3>Preparazione</h3>
+    <ul>
+      <li>Ogni giocatore riceve <b>45 vagoni</b>, <b>4 carte treno</b> e <b>3 stazioni</b>.</li>
+      <li>Si pescano <b>1 biglietto lungo e 3 biglietti normali</b>: se ne tengono almeno <b>2</b>. I biglietti scartati vengono rimossi dal gioco.</li>
+      <li>Cinque carte restano scoperte; con <b>3 locomotive scoperte</b> vengono scartate e rimpiazzate.</li>
+    </ul>
+  </section>
+  <section>
+    <h3>Il turno</h3>
+    <ul>
+      <li><b>Pescare 2 carte treno</b> — dal mazzo o tra quelle scoperte; una locomotiva scoperta chiude il turno e va presa come prima carta.</li>
+      <li><b>Pescare 3 biglietti destinazione</b> — se ne tiene almeno <b>1</b>.</li>
+      <li><b>Occupare una tratta</b> — paga il numero di vagoni indicato. Una tratta grigia accetta un solo colore, più locomotive.</li>
+      <li><b>Costruire una stazione</b> — in una città libera, pagando <b>1, 2 o 3 carte</b> a seconda della stazione (la prima costa 1, poi 2, poi 3).</li>
+    </ul>
+  </section>
+  <section>
+    <h3>Traghetti</h3>
+    <p>I simboli locomotiva sul percorso sono <b>obbligatori</b>: vanno pagati con locomotive vere. Gli spazi restanti seguono il colore della tratta o, se grigia, un solo colore.</p>
+  </section>
+  <section>
+    <h3>Gallerie</h3>
+    <p>Dopo aver scelto il pagamento base si rivelano <b>3 carte</b>. Per ogni carta del colore base (o locomotiva) serve una carta in più dello stesso colore o una locomotiva. Puoi pagare l'extra e completare la tratta, oppure <b>rinunciare</b>: le carte base restano in mano e il turno finisce.</p>
+  </section>
+  <section>
+    <h3>Stazioni</h3>
+    <p>Una stazione permette di usare una tratta avversaria che tocca la sua città. Ogni tratta presa in prestito richiede una stazione; la stazione non può essere riusata per un'altra tratta. A fine partita ogni stazione <b>non usata vale +4 punti</b>; ogni stazione usata non dà bonus.</p>
+  </section>
+  <section>
+    <h3>Tratte doppie</h3>
+    <p>Con <b>2–3 giocatori</b> si usa una sola tratta parallela. Con <b>4–5 giocatori</b> sono entrambe disponibili, ma mai entrambe allo stesso giocatore.</p>
+  </section>
+  <section>
+    <h3>Punti delle tratte</h3>
+    <div class="rules-table">
+      <span>1 vagone <b>1</b></span><span>2 vagoni <b>2</b></span><span>3 vagoni <b>4</b></span>
+      <span>4 vagoni <b>7</b></span><span>5 vagoni <b>10</b></span><span>6 vagoni <b>15</b></span>
+    </div>
+  </section>
+  <section>
+    <h3>Fine della partita</h3>
+    <p>Quando un giocatore termina il turno con <b>2 vagoni o meno</b> scatta l'ultimo giro. Si sommano tratte, biglietti, bonus stazioni e <b>percorso più lungo</b> (10 punti, condiviso in caso di parità).</p>
+    <p>Spareggio: più biglietti completati, poi <b>meno stazioni usate</b>, poi percorso più lungo. Se resta la parità, la vittoria è condivisa.</p>
+  </section>
+</div>`;
+
+function rulesModal(ctx, vc) {
+  const active =
+    ctx.rulesTab === 'europe' || ctx.rulesTab === 'usa'
+      ? ctx.rulesTab
+      : vc?.view?.game ?? 'usa';
+  const tab = active === 'europe' ? 'europe' : 'usa';
   return modalShell({
     title: 'Come si gioca',
-    eyebrow: 'Regole classiche · USA',
-    body: `<div class="rules-copy">
-      <section>
-        <h3>Obiettivo</h3>
-        <p>Collega le città dei tuoi biglietti destinazione e costruisci la rete ferroviaria più redditizia. Il punteggio finale somma i punti delle tratte, i biglietti completati (e sottrae quelli mancati) e il bonus per il percorso continuo più lungo.</p>
-      </section>
-      <section>
-        <h3>Preparazione</h3>
-        <ul>
-          <li>Ogni giocatore parte con <b>45 vagoni</b> del proprio colore e <b>4 carte treno</b>.</li>
-          <li>Si pescano <b>3 biglietti destinazione</b>: se ne tengono almeno <b>2</b>; gli scarti tornano in fondo al mazzo.</li>
-          <li>Cinque carte treno restano scoperte. Se ci sono <b>3 locomotive scoperte</b>, vengono subito scartate tutte e cinque e rimpiazzate.</li>
-        </ul>
-      </section>
-      <section>
-        <h3>Il turno</h3>
-        <p>Scegli <b>una</b> delle tre azioni:</p>
-        <ul>
-          <li><b>Pescare 2 carte treno</b> — dal mazzo o tra quelle scoperte. Una locomotiva scoperta vale da sola il turno e può essere presa solo come prima carta.</li>
-          <li><b>Pescare 3 biglietti destinazione</b> — se ne tiene almeno <b>1</b>; gli altri tornano in fondo al mazzo.</li>
-          <li><b>Occupare una tratta</b> — paga il numero di carte indicato dal numero di vagoni, usando il colore della tratta o locomotive. Una tratta grigia accetta un solo colore (più locomotive).</li>
-        </ul>
-      </section>
-      <section>
-        <h3>Tratte doppie</h3>
-        <p>Con <b>2–3 giocatori</b> si può usare solo una delle due tratte parallele. Con <b>4–5 giocatori</b> sono entrambe disponibili, ma mai entrambe allo stesso giocatore.</p>
-      </section>
-      <section>
-        <h3>Punti delle tratte</h3>
-        <div class="rules-table">
-          <span>1 vagone <b>1</b></span><span>2 vagoni <b>2</b></span><span>3 vagoni <b>4</b></span>
-          <span>4 vagoni <b>7</b></span><span>5 vagoni <b>10</b></span><span>6 vagoni <b>15</b></span>
-        </div>
-      </section>
-      <section>
-        <h3>Fine della partita</h3>
-        <p>Quando un giocatore termina il proprio turno con <b>2 vagoni o meno</b>, scatta l'ultimo giro: tutti, compreso chi l'ha fatto partire, giocano ancora una volta. Poi si contano i biglietti e il <b>percorso continuo più lungo</b> (10 punti; in caso di parità li ricevono tutti i pari merito). Il percorso può passare più volte dalla stessa città ma non riusare la stessa tratta.</p>
-        <p>A parità di punti vince chi ha completato più biglietti. Se restano pari, decide il percorso più lungo. In caso di ulteriore parità la vittoria è condivisa.</p>
-      </section>
-      <section>
-        <h3>Privacy e partite locali</h3>
-        <p>In locale il gioco mostra una schermata di passaggio tra i turni, così ogni giocatore può vedere la propria mano senza svelarla. Puoi disattivarla dal menu della partita.</p>
-      </section>
-    </div>`,
+    eyebrow: `Regole classiche · ${tab === 'europe' ? 'Europa' : 'USA'}`,
+    body: `<div class="rules-tabs" role="tablist" aria-label="Regolamento">
+      <button class="rules-tab ${tab === 'usa' ? 'is-active' : ''}" data-action="rules-tab" data-tab="usa" role="tab" aria-selected="${tab === 'usa'}">Stati Uniti</button>
+      <button class="rules-tab ${tab === 'europe' ? 'is-active' : ''}" data-action="rules-tab" data-tab="europe" role="tab" aria-selected="${tab === 'europe'}">Europa</button>
+    </div>
+    ${tab === 'europe' ? EUROPE_RULES : USA_RULES}`,
     footer: `<button class="btn btn--primary" data-action="close-modal" data-autofocus>Ho capito</button>`,
     wide: true,
   });
@@ -692,10 +1006,12 @@ function confirmModal(ctx) {
 export function renderModal(ctx, vc) {
   const modal = ctx.modal;
   if (!modal) return '';
-  if (modal.type === 'rules') return rulesModal();
+  if (modal.type === 'rules') return rulesModal(ctx, vc);
   if (modal.type === 'confirm') return confirmModal(ctx);
   if (modal.type === 'tickets') return '';
   if (modal.type === 'payment') return paymentModal(ctx, vc);
+  if (modal.type === 'tunnel') return tunnelModal(ctx, vc);
+  if (modal.type === 'station') return stationModal(ctx, vc);
   if (modal.type === 'my-tickets') return myTicketsModal(ctx, vc);
   if (modal.type === 'results') return resultsModal(ctx, vc);
   return '';
