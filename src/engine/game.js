@@ -1,16 +1,7 @@
-import {
-  ROUTES,
-  TICKETS,
-  TRAIN_CARDS,
-  ROUTE_POINTS,
-  COLOR_NAMES,
-  cityById,
-} from './data.js';
+import { ROUTE_POINTS, COLOR_NAMES } from './data.js';
+import { gameById, gameForState } from './games/index.js';
 import { randomInt, shuffleInPlace } from './random.js';
 import { computeResults, ticketStatus } from './scoring.js';
-
-const MIN_PLAYERS = 2;
-const MAX_PLAYERS = 5;
 
 export class GameError extends Error {
   constructor(message, code = 'invalid_action') {
@@ -20,7 +11,9 @@ export class GameError extends Error {
   }
 }
 
-const ROUTE_BY_ID = new Map(ROUTES.map((route) => [route.id, route]));
+function routeById(def, id) {
+  return def.routeById(id);
+}
 
 function addLog(state, entry) {
   state.log.push({ id: state.nextLogId++, ...entry });
@@ -35,6 +28,7 @@ function trainDeckTake(state) {
 }
 
 function refillFaceUp(state) {
+  const faceUpSize = state.options.faceUpCards;
   let guard = 0;
   while (
     state.faceUp.filter((card) => card === 'locomotive').length >= 3 &&
@@ -42,7 +36,7 @@ function refillFaceUp(state) {
   ) {
     state.trainDiscard.push(...state.faceUp.filter(Boolean));
     state.faceUp = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < faceUpSize; i++) {
       const card = trainDeckTake(state);
       if (card) state.faceUp.push(card);
     }
@@ -51,22 +45,27 @@ function refillFaceUp(state) {
 
 function drawInitialFaceUp(state) {
   state.faceUp = [];
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < state.options.faceUpCards; i++) {
     const card = trainDeckTake(state);
     if (card) state.faceUp.push(card);
   }
   refillFaceUp(state);
 }
 
-function drawTicketsFromDeck(state, count) {
+function drawFromDeck(deck, count) {
   const drawn = [];
-  for (let i = 0; i < count && state.ticketDeck.length > 0; i++) {
-    drawn.push(state.ticketDeck.pop());
+  for (let i = 0; i < count && deck.length > 0; i++) {
+    drawn.push(deck.pop());
   }
   return drawn;
 }
 
+function drawTicketsFromDeck(state, count) {
+  return drawFromDeck(state.ticketDeck, count);
+}
+
 function returnTicketsToBottom(state, tickets) {
+  if (state.options.ticketDiscard !== 'deck') return;
   const copy = [...tickets];
   shuffleInPlace(state, copy);
   state.ticketDeck.unshift(...copy);
@@ -120,7 +119,9 @@ function validateKeptTickets(offered, ticketIds, minimum) {
   }
   if (selected.length < minimum) {
     throw new GameError(
-      minimum === 2 ? 'Devi tenere almeno 2 biglietti.' : 'Devi tenere almeno 1 biglietto.',
+      minimum === 1
+        ? 'Devi tenere almeno 1 biglietto.'
+        : `Devi tenere almeno ${minimum} biglietti.`,
       'bad_tickets',
     );
   }
@@ -163,9 +164,9 @@ function validatePayment(state, player, route, cards) {
   return remaining;
 }
 
-function validateDoubleRoute(state, player, route) {
+function validateDoubleRoute(state, def, player, route) {
   if (!route.pairId) return;
-  const siblings = ROUTES.filter(
+  const siblings = def.routes.filter(
     (candidate) => candidate.pairId === route.pairId && candidate.id !== route.id,
   );
   if (state.players.length <= 3) {
@@ -225,7 +226,11 @@ function handleKeepInitialTickets(state, playerId, action) {
     throw new GameError('Hai già scelto i biglietti iniziali.', 'initial_tickets_done');
   }
 
-  const kept = validateKeptTickets(player.initialOptions, action.ticketIds, 2);
+  const kept = validateKeptTickets(
+    player.initialOptions,
+    action.ticketIds,
+    state.options.initialKeepMin,
+  );
   const keptIds = new Set(kept.map((ticket) => ticket.id));
   const returned = player.initialOptions.filter((ticket) => !keptIds.has(ticket.id));
 
@@ -314,7 +319,7 @@ function handleDrawTickets(state, playerId) {
   assertActor(state, playerId);
   assertNoCardsDrawn(state);
   const player = state.players[state.turn];
-  const drawn = drawTicketsFromDeck(state, 3);
+  const drawn = drawTicketsFromDeck(state, state.options.drawTickets);
   if (drawn.length === 0) {
     throw new GameError('Non ci sono biglietti da pescare.', 'no_tickets');
   }
@@ -334,7 +339,11 @@ function handleKeepTickets(state, playerId, action) {
   }
   assertActor(state, playerId);
   const player = playerById(state, playerId);
-  const kept = validateKeptTickets(state.pendingTickets, action.ticketIds, 1);
+  const kept = validateKeptTickets(
+    state.pendingTickets,
+    action.ticketIds,
+    state.options.drawKeepMin,
+  );
   const keptIds = new Set(kept.map((ticket) => ticket.id));
   const returned = state.pendingTickets.filter((ticket) => !keptIds.has(ticket.id));
 
@@ -353,13 +362,14 @@ function handleKeepTickets(state, playerId, action) {
 function handleClaimRoute(state, playerId, action) {
   assertActor(state, playerId);
   assertNoCardsDrawn(state);
+  const def = gameForState(state);
   const player = state.players[state.turn];
-  const route = ROUTE_BY_ID.get(action.routeId);
+  const route = routeById(def, action.routeId);
   if (!route) throw new GameError('Tratta sconosciuta.', 'unknown_route');
   if (state.routes[route.id]) {
     throw new GameError('Questa tratta è già occupata.', 'route_taken');
   }
-  validateDoubleRoute(state, player, route);
+  validateDoubleRoute(state, def, player, route);
   if (player.trains < route.length) {
     throw new GameError(
       `Non hai abbastanza vagoni: servono ${route.length}, ne hai ${player.trains}.`,
@@ -373,8 +383,8 @@ function handleClaimRoute(state, playerId, action) {
   player.trains -= route.length;
   player.score += ROUTE_POINTS[route.length];
 
-  const from = cityById(route.a).name;
-  const to = cityById(route.b).name;
+  const from = def.cityById(route.a).name;
+  const to = def.cityById(route.b).name;
   addLog(state, {
     type: 'claim',
     playerId: player.id,
@@ -386,14 +396,20 @@ function handleClaimRoute(state, playerId, action) {
 }
 
 export function createGame({
+  gameId = 'usa',
+  variant = 'base',
   players,
   seed = Date.now(),
   startingPlayer = null,
-  initialTickets = 3,
+  initialTickets,
 } = {}) {
-  if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
+  const def = gameById(gameId);
+  if (!def) throw new GameError('Gioco sconosciuto.', 'unknown_game');
+  const { minPlayers, maxPlayers } = def.rules;
+
+  if (!Array.isArray(players) || players.length < minPlayers || players.length > maxPlayers) {
     throw new GameError(
-      `Servono da ${MIN_PLAYERS} a ${MAX_PLAYERS} giocatori.`,
+      `Servono da ${minPlayers} a ${maxPlayers} giocatori.`,
       'bad_player_count',
     );
   }
@@ -404,12 +420,16 @@ export function createGame({
 
   const state = {
     version: 1,
+    game: def.id,
+    variant,
     phase: 'setup',
     players: players.map((player) => ({
       id: player.id,
       name: player.name?.trim() || 'Giocatore',
       colorId: player.colorId,
-      trains: 45,
+      trains: def.rules.trainsPerPlayer,
+      stationsLeft: def.rules.stationsPerPlayer,
+      stations: [],
       score: 0,
       hand: [],
       tickets: [],
@@ -422,6 +442,9 @@ export function createGame({
     trainDiscard: [],
     faceUp: [],
     ticketDeck: [],
+    longTicketDeck: [],
+    stationCities: {},
+    pendingTunnel: null,
     pendingTickets: [],
     pendingTicketPlayer: null,
     routes: {},
@@ -431,12 +454,16 @@ export function createGame({
     finalTurnsRemaining: null,
     endTriggeredBy: null,
     results: null,
-    options: { initialTickets },
+    options: { ...def.rules },
   };
 
-  state.trainDeck = shuffleInPlace(state, [...TRAIN_CARDS]);
+  if (initialTickets !== undefined && def.rules.initialLongTickets === 0) {
+    state.options.initialTickets = initialTickets;
+  }
 
-  for (let round = 0; round < 4; round++) {
+  state.trainDeck = shuffleInPlace(state, [...def.trainCards]);
+
+  for (let round = 0; round < def.rules.initialTrainCards; round++) {
     for (const player of state.players) {
       const card = trainDeckTake(state);
       if (card) player.hand.push(card);
@@ -444,10 +471,25 @@ export function createGame({
   }
   drawInitialFaceUp(state);
 
-  state.ticketDeck = shuffleInPlace(state, [...TICKETS]);
-  for (const player of state.players) {
-    player.initialOptions = drawTicketsFromDeck(state, Math.max(2, initialTickets));
+  if (def.rules.initialLongTickets > 0) {
+    state.longTicketDeck = shuffleInPlace(state, [...def.longTickets]);
+    for (const player of state.players) {
+      player.initialOptions.push(
+        ...drawFromDeck(state.longTicketDeck, def.rules.initialLongTickets),
+      );
+    }
   }
+
+  const regularPool = def.rules.initialLongTickets > 0 ? def.regularTickets : def.tickets;
+  const regularCount =
+    def.rules.initialLongTickets > 0
+      ? def.rules.initialTickets
+      : Math.max(2, state.options.initialTickets);
+  state.ticketDeck = shuffleInPlace(state, [...regularPool]);
+  for (const player of state.players) {
+    player.initialOptions.push(...drawTicketsFromDeck(state, regularCount));
+  }
+  if (def.rules.initialLongTickets > 0) state.longTicketDeck = [];
 
   state.turn =
     startingPlayer === null || startingPlayer === undefined
@@ -456,7 +498,7 @@ export function createGame({
 
   addLog(state, {
     type: 'setup',
-    text: `Il tabellone è pronto: 45 vagoni a testa, ${initialTickets} biglietti iniziali da scegliere.`,
+    text: `Il tabellone è pronto: ${def.rules.trainsPerPlayer} vagoni a testa, ${state.players[0].initialOptions.length} biglietti iniziali da scegliere.`,
   });
   return state;
 }
@@ -501,6 +543,12 @@ export function applyAction(state, playerId, action) {
   return state;
 }
 
+function publicPendingTunnel(pendingTunnel) {
+  if (!pendingTunnel) return null;
+  const { playerId, routeId, baseColor, extraNeeded, revealed } = pendingTunnel;
+  return { playerId, routeId, baseColor, extraNeeded, revealed: [...revealed] };
+}
+
 export function getView(state, viewerId) {
   const viewer = state.players.find((player) => player.id === viewerId) ?? null;
   const actorId = currentActorId(state);
@@ -521,6 +569,8 @@ export function getView(state, viewerId) {
 
   return {
     version: state.version,
+    game: state.game,
+    variant: state.variant,
     phase: state.phase,
     turnPlayerId: state.phase === 'playing' ? state.players[state.turn]?.id : null,
     actingPlayerId: actingId,
@@ -532,6 +582,7 @@ export function getView(state, viewerId) {
       name: player.name,
       colorId: player.colorId,
       trains: player.trains,
+      stationsLeft: player.stationsLeft,
       score: player.score,
       handCount: player.hand.length,
       ticketCount: player.tickets.length,
@@ -554,6 +605,8 @@ export function getView(state, viewerId) {
     trainDeckCount: state.trainDeck.length,
     trainDiscardCount: state.trainDiscard.length,
     ticketDeckCount: state.ticketDeck.length,
+    stationCities: { ...state.stationCities },
+    pendingTunnel: publicPendingTunnel(state.pendingTunnel),
     routes,
     log: state.log.slice(-80),
     finalTurnsRemaining: state.finalTurnsRemaining,
@@ -563,6 +616,7 @@ export function getView(state, viewerId) {
       playerCount: state.players.length,
       doubleRoutesClosed: state.players.length <= 3,
       initialTickets: state.options.initialTickets,
+      stations: state.options.stations,
     },
   };
 }

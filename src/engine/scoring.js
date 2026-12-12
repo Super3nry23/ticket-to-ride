@@ -1,4 +1,4 @@
-import { ROUTES } from './data.js';
+import { gameForState } from './games/index.js';
 import { longestPathLength } from './longestPath.js';
 
 function buildNetwork(ownedRoutes) {
@@ -30,7 +30,7 @@ function connected(network, from, to) {
 }
 
 function ownedRoutes(state, playerId) {
-  return ROUTES.filter((route) => state.routes[route.id] === playerId);
+  return gameForState(state).routes.filter((route) => state.routes[route.id] === playerId);
 }
 
 // Stato dei biglietti dal punto di vista di un giocatore. Il server usa questa
@@ -45,7 +45,7 @@ export function ticketStatus(state, playerId, tickets = []) {
 
 export function computeResults(state) {
   const ownedByPlayer = new Map();
-  for (const route of ROUTES) {
+  for (const route of gameForState(state).routes) {
     const owner = state.routes[route.id];
     if (!owner) continue;
     if (!ownedByPlayer.has(owner)) ownedByPlayer.set(owner, []);
