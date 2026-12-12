@@ -81,5 +81,5 @@ test('il mazzo treno contiene 12 carte per 8 colori e 14 locomotive', () => {
 });
 
 test('la tabella punti tratta è quella ufficiale', () => {
-  assert.deepEqual(ROUTE_POINTS, { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15 });
+  assert.deepEqual(ROUTE_POINTS, { 1: 1, 2: 2, 3: 4, 4: 7, 5: 10, 6: 15, 7: 18, 8: 21 });
 });
