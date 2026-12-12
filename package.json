@@ -1,0 +1,15 @@
+{
+  "name": "ticket-to-ride-offline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Ticket to Ride USA - versione offline con stanze private per gli amici",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "node src/server/server.js",
+    "dev": "node src/server/server.js"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.1.0"
+  }
+}

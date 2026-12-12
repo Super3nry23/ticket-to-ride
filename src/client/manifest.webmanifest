@@ -1,0 +1,26 @@
+{
+  "name": "Ticket to Ride — USA",
+  "short_name": "TTR USA",
+  "description": "Il classico ferroviario, giocabile offline e in stanze private.",
+  "lang": "it",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#072f34",
+  "theme_color": "#072f34",
+  "icons": [
+    {
+      "src": "/assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

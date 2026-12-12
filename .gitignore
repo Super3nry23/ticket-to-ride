@@ -1,0 +1,17 @@
+# Dipendenze (installate con npm install)
+node_modules/
+
+# Log e file temporanei
+npm-debug.log*
+*.log
+*.tmp
+
+# File di sistema e ambiente
+.DS_Store
+Thumbs.db
+.env
+.env.*
+
+# Screenshot e artefatti degli smoke test
+/screenshots/
+/tmp/

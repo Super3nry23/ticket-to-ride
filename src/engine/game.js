@@ -1,0 +1,568 @@
+import {
+  ROUTES,
+  TICKETS,
+  TRAIN_CARDS,
+  ROUTE_POINTS,
+  COLOR_NAMES,
+  cityById,
+} from './data.js';
+import { randomInt, shuffleInPlace } from './random.js';
+import { computeResults, ticketStatus } from './scoring.js';
+
+const MIN_PLAYERS = 2;
+const MAX_PLAYERS = 5;
+
+export class GameError extends Error {
+  constructor(message, code = 'invalid_action') {
+    super(message);
+    this.name = 'GameError';
+    this.code = code;
+  }
+}
+
+const ROUTE_BY_ID = new Map(ROUTES.map((route) => [route.id, route]));
+
+function addLog(state, entry) {
+  state.log.push({ id: state.nextLogId++, ...entry });
+  if (state.log.length > 300) state.log.shift();
+}
+
+function trainDeckTake(state) {
+  if (state.trainDeck.length === 0 && state.trainDiscard.length > 0) {
+    state.trainDeck = shuffleInPlace(state, state.trainDiscard.splice(0));
+  }
+  return state.trainDeck.pop() ?? null;
+}
+
+function refillFaceUp(state) {
+  let guard = 0;
+  while (
+    state.faceUp.filter((card) => card === 'locomotive').length >= 3 &&
+    guard++ < 200
+  ) {
+    state.trainDiscard.push(...state.faceUp.filter(Boolean));
+    state.faceUp = [];
+    for (let i = 0; i < 5; i++) {
+      const card = trainDeckTake(state);
+      if (card) state.faceUp.push(card);
+    }
+  }
+}
+
+function drawInitialFaceUp(state) {
+  state.faceUp = [];
+  for (let i = 0; i < 5; i++) {
+    const card = trainDeckTake(state);
+    if (card) state.faceUp.push(card);
+  }
+  refillFaceUp(state);
+}
+
+function drawTicketsFromDeck(state, count) {
+  const drawn = [];
+  for (let i = 0; i < count && state.ticketDeck.length > 0; i++) {
+    drawn.push(state.ticketDeck.pop());
+  }
+  return drawn;
+}
+
+function returnTicketsToBottom(state, tickets) {
+  const copy = [...tickets];
+  shuffleInPlace(state, copy);
+  state.ticketDeck.unshift(...copy);
+}
+
+function currentActorId(state) {
+  // In preparazione tutti scelgono insieme: non esiste un solo attore.
+  if (state.phase === 'setup') return null;
+  if (state.phase === 'ticket-choice') {
+    return state.pendingTicketPlayer;
+  }
+  if (state.phase === 'playing') {
+    return state.players[state.turn]?.id ?? null;
+  }
+  return null;
+}
+
+function assertActor(state, playerId) {
+  const actor = currentActorId(state);
+  if (actor !== playerId) {
+    throw new GameError('Non è il tuo turno.', 'not_your_turn');
+  }
+}
+
+function assertNoCardsDrawn(state) {
+  if ((state.drawsThisTurn ?? 0) > 0) {
+    throw new GameError(
+      'Hai già pescato una carta: in questo turno puoi solo completare la pesca.',
+      'action_already_started',
+    );
+  }
+}
+
+function playerById(state, playerId) {
+  const player = state.players.find((p) => p.id === playerId);
+  if (!player) throw new GameError('Giocatore sconosciuto.', 'unknown_player');
+  return player;
+}
+
+function validateKeptTickets(offered, ticketIds, minimum) {
+  if (!Array.isArray(ticketIds)) {
+    throw new GameError('Scelta biglietti non valida.', 'bad_tickets');
+  }
+  const unique = new Set(ticketIds);
+  if (unique.size !== ticketIds.length) {
+    throw new GameError('Biglietti duplicati nella scelta.', 'bad_tickets');
+  }
+  const selected = offered.filter((ticket) => unique.has(ticket.id));
+  if (selected.length !== unique.size) {
+    throw new GameError('Hai scelto un biglietto che non era tra quelli pescati.', 'bad_tickets');
+  }
+  if (selected.length < minimum) {
+    throw new GameError(
+      minimum === 2 ? 'Devi tenere almeno 2 biglietti.' : 'Devi tenere almeno 1 biglietto.',
+      'bad_tickets',
+    );
+  }
+  return selected;
+}
+
+function validatePayment(state, player, route, cards) {
+  if (!Array.isArray(cards) || cards.length !== route.length) {
+    throw new GameError(`Servono esattamente ${route.length} carte per questa tratta.`, 'bad_payment');
+  }
+
+  const handCounts = new Map();
+  for (const card of player.hand) {
+    handCounts.set(card, (handCounts.get(card) ?? 0) + 1);
+  }
+  for (const card of cards) {
+    const available = handCounts.get(card) ?? 0;
+    if (available === 0) {
+      throw new GameError('Non hai quelle carte in mano.', 'bad_payment');
+    }
+    handCounts.set(card, available - 1);
+  }
+
+  if (route.color === 'grey') {
+    const nonWild = new Set(cards.filter((card) => card !== 'locomotive'));
+    if (nonWild.size > 1) {
+      throw new GameError('Per una tratta grigia devi usare un solo colore.', 'bad_payment');
+    }
+  } else if (cards.some((card) => card !== route.color && card !== 'locomotive')) {
+    throw new GameError(
+      `Per questa tratta servono carte ${COLOR_NAMES[route.color].toLowerCase()} o locomotive.`,
+      'bad_payment',
+    );
+  }
+
+  const remaining = [...player.hand];
+  for (const card of cards) {
+    remaining.splice(remaining.indexOf(card), 1);
+  }
+  return remaining;
+}
+
+function validateDoubleRoute(state, player, route) {
+  if (!route.pairId) return;
+  const siblings = ROUTES.filter(
+    (candidate) => candidate.pairId === route.pairId && candidate.id !== route.id,
+  );
+  if (state.players.length <= 3) {
+    if (siblings.some((sibling) => state.routes[sibling.id])) {
+      throw new GameError(
+        'Questa tratta doppia è chiusa: in 2 o 3 giocatori se ne può usare solo una.',
+        'double_route_closed',
+      );
+    }
+  } else if (siblings.some((sibling) => state.routes[sibling.id] === player.id)) {
+    throw new GameError(
+      'Non puoi occupare entrambe le tratte di una tratta doppia.',
+      'double_route_same_player',
+    );
+  }
+}
+
+function endTurn(state) {
+  const player = state.players[state.turn];
+  state.drawsThisTurn = 0;
+  state.pendingTickets = [];
+  state.pendingTicketPlayer = null;
+
+  if (state.finalTurnsRemaining === null && player.trains <= 2) {
+    state.finalTurnsRemaining = state.players.length;
+    state.endTriggeredBy = player.id;
+    addLog(state, {
+      type: 'final-round',
+      playerId: player.id,
+      text: `Ultimo giro! A ${player.name} ${player.trains === 1 ? 'resta 1 vagone' : `restano ${player.trains} vagoni`}.`,
+    });
+  } else if (state.finalTurnsRemaining !== null) {
+    state.finalTurnsRemaining -= 1;
+  }
+
+  if (state.finalTurnsRemaining === 0) {
+    state.phase = 'game-over';
+    state.results = computeResults(state);
+    addLog(state, {
+      type: 'game-over',
+      text: 'Partita conclusa. Si contano i biglietti e il percorso più lungo.',
+    });
+    return;
+  }
+
+  state.turn = (state.turn + 1) % state.players.length;
+  state.phase = 'playing';
+}
+
+function handleKeepInitialTickets(state, playerId, action) {
+  if (state.phase !== 'setup') {
+    throw new GameError('La scelta iniziale è già terminata.', 'wrong_phase');
+  }
+  const player = state.players.find((candidate) => candidate.id === playerId);
+  if (!player) throw new GameError('Giocatore non valido.', 'not_your_turn');
+  if ((player.initialOptions?.length ?? 0) === 0) {
+    throw new GameError('Hai già scelto i biglietti iniziali.', 'initial_tickets_done');
+  }
+
+  const kept = validateKeptTickets(player.initialOptions, action.ticketIds, 2);
+  const keptIds = new Set(kept.map((ticket) => ticket.id));
+  const returned = player.initialOptions.filter((ticket) => !keptIds.has(ticket.id));
+
+  player.tickets.push(...kept);
+  player.initialOptions = [];
+  returnTicketsToBottom(state, returned);
+  addLog(state, {
+    type: 'initial-tickets',
+    playerId: player.id,
+    text: `${player.name} sceglie i biglietti iniziali e ne tiene ${kept.length}.`,
+  });
+
+  // Scelta simultanea: la partita parte solo quando tutti hanno confermato.
+  if (state.players.every((candidate) => (candidate.initialOptions?.length ?? 0) === 0)) {
+    state.phase = 'playing';
+    state.setupIndex = 0;
+    state.drawsThisTurn = 0;
+    addLog(state, {
+      type: 'start',
+      text: `Inizia ${state.players[state.turn].name}. Buon viaggio!`,
+    });
+  }
+}
+
+function handleDrawTrain(state, playerId, action) {
+  assertActor(state, playerId);
+  const player = state.players[state.turn];
+  const draws = state.drawsThisTurn ?? 0;
+  let card = null;
+  let source = 'deck';
+
+  if (action.source === 'faceup') {
+    const index = Number(action.index);
+    if (!Number.isInteger(index) || index < 0 || index >= state.faceUp.length) {
+      throw new GameError('Carta scoperta non valida.', 'bad_card');
+    }
+    card = state.faceUp[index];
+    if (!card) throw new GameError('Carta scoperta non disponibile.', 'bad_card');
+    if (card === 'locomotive' && draws > 0) {
+      throw new GameError(
+        'La locomotiva scoperta deve essere la prima carta pescata del turno.',
+        'locomotive_not_first',
+      );
+    }
+    source = 'faceup';
+    player.hand.push(card);
+    state.faceUp[index] = trainDeckTake(state);
+    refillFaceUp(state);
+    if (card === 'locomotive') {
+      addLog(state, {
+        type: 'draw',
+        playerId: player.id,
+        text: `${player.name} prende una locomotiva scoperta e chiude il turno.`,
+        color: 'locomotive',
+      });
+    } else {
+      addLog(state, {
+        type: 'draw',
+        playerId: player.id,
+        text: `${player.name} prende una carta ${COLOR_NAMES[card].toLowerCase()} scoperta.`,
+        color: card,
+      });
+    }
+  } else if (action.source === 'deck') {
+    card = trainDeckTake(state);
+    if (!card) {
+      throw new GameError('Non ci sono carte treno da pescare.', 'no_cards');
+    }
+    player.hand.push(card);
+    addLog(state, {
+      type: 'draw',
+      playerId: player.id,
+      text: `${player.name} pesca una carta coperta.`,
+    });
+  } else {
+    throw new GameError('Sorgente carta non valida.', 'bad_card');
+  }
+
+  state.drawsThisTurn = draws + 1;
+  if ((source === 'faceup' && card === 'locomotive') || state.drawsThisTurn >= 2) {
+    endTurn(state);
+  }
+}
+
+function handleDrawTickets(state, playerId) {
+  assertActor(state, playerId);
+  assertNoCardsDrawn(state);
+  const player = state.players[state.turn];
+  const drawn = drawTicketsFromDeck(state, 3);
+  if (drawn.length === 0) {
+    throw new GameError('Non ci sono biglietti da pescare.', 'no_tickets');
+  }
+  state.phase = 'ticket-choice';
+  state.pendingTickets = drawn;
+  state.pendingTicketPlayer = player.id;
+  addLog(state, {
+    type: 'tickets-draw',
+    playerId: player.id,
+    text: `${player.name} pesca ${drawn.length} biglietti destinazione.`,
+  });
+}
+
+function handleKeepTickets(state, playerId, action) {
+  if (state.phase !== 'ticket-choice') {
+    throw new GameError('Non ci sono biglietti da scegliere.', 'wrong_phase');
+  }
+  assertActor(state, playerId);
+  const player = playerById(state, playerId);
+  const kept = validateKeptTickets(state.pendingTickets, action.ticketIds, 1);
+  const keptIds = new Set(kept.map((ticket) => ticket.id));
+  const returned = state.pendingTickets.filter((ticket) => !keptIds.has(ticket.id));
+
+  player.tickets.push(...kept);
+  returnTicketsToBottom(state, returned);
+  addLog(state, {
+    type: 'tickets-keep',
+    playerId: player.id,
+    text: `${player.name} tiene ${kept.length} biglietti e rimette gli altri in fondo al mazzo.`,
+  });
+  state.pendingTickets = [];
+  state.pendingTicketPlayer = null;
+  endTurn(state);
+}
+
+function handleClaimRoute(state, playerId, action) {
+  assertActor(state, playerId);
+  assertNoCardsDrawn(state);
+  const player = state.players[state.turn];
+  const route = ROUTE_BY_ID.get(action.routeId);
+  if (!route) throw new GameError('Tratta sconosciuta.', 'unknown_route');
+  if (state.routes[route.id]) {
+    throw new GameError('Questa tratta è già occupata.', 'route_taken');
+  }
+  validateDoubleRoute(state, player, route);
+  if (player.trains < route.length) {
+    throw new GameError(
+      `Non hai abbastanza vagoni: servono ${route.length}, ne hai ${player.trains}.`,
+      'not_enough_trains',
+    );
+  }
+
+  player.hand = validatePayment(state, player, route, action.cards);
+  state.trainDiscard.push(...action.cards);
+  state.routes[route.id] = player.id;
+  player.trains -= route.length;
+  player.score += ROUTE_POINTS[route.length];
+
+  const from = cityById(route.a).name;
+  const to = cityById(route.b).name;
+  addLog(state, {
+    type: 'claim',
+    playerId: player.id,
+    routeId: route.id,
+    text: `${player.name} collega ${from}–${to} (${route.length}) e segna ${ROUTE_POINTS[route.length]} punti.`,
+  });
+
+  endTurn(state);
+}
+
+export function createGame({
+  players,
+  seed = Date.now(),
+  startingPlayer = null,
+  initialTickets = 3,
+} = {}) {
+  if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
+    throw new GameError(
+      `Servono da ${MIN_PLAYERS} a ${MAX_PLAYERS} giocatori.`,
+      'bad_player_count',
+    );
+  }
+  const ids = new Set(players.map((player) => player.id));
+  if (ids.size !== players.length) {
+    throw new GameError('Gli id dei giocatori devono essere unici.', 'duplicate_player');
+  }
+
+  const state = {
+    version: 1,
+    phase: 'setup',
+    players: players.map((player) => ({
+      id: player.id,
+      name: player.name?.trim() || 'Giocatore',
+      colorId: player.colorId,
+      trains: 45,
+      score: 0,
+      hand: [],
+      tickets: [],
+      initialOptions: [],
+    })),
+    turn: 0,
+    setupIndex: 0,
+    rngState: seed >>> 0,
+    trainDeck: [],
+    trainDiscard: [],
+    faceUp: [],
+    ticketDeck: [],
+    pendingTickets: [],
+    pendingTicketPlayer: null,
+    routes: {},
+    log: [],
+    nextLogId: 1,
+    drawsThisTurn: 0,
+    finalTurnsRemaining: null,
+    endTriggeredBy: null,
+    results: null,
+    options: { initialTickets },
+  };
+
+  state.trainDeck = shuffleInPlace(state, [...TRAIN_CARDS]);
+
+  for (let round = 0; round < 4; round++) {
+    for (const player of state.players) {
+      const card = trainDeckTake(state);
+      if (card) player.hand.push(card);
+    }
+  }
+  drawInitialFaceUp(state);
+
+  state.ticketDeck = shuffleInPlace(state, [...TICKETS]);
+  for (const player of state.players) {
+    player.initialOptions = drawTicketsFromDeck(state, Math.max(2, initialTickets));
+  }
+
+  state.turn =
+    startingPlayer === null || startingPlayer === undefined
+      ? randomInt(state, state.players.length)
+      : Math.max(0, Math.min(state.players.length - 1, startingPlayer));
+
+  addLog(state, {
+    type: 'setup',
+    text: `Il tabellone è pronto: 45 vagoni a testa, ${initialTickets} biglietti iniziali da scegliere.`,
+  });
+  return state;
+}
+
+export function applyAction(state, playerId, action) {
+  if (!state || !action || typeof action.type !== 'string') {
+    throw new GameError('Azione non valida.', 'bad_action');
+  }
+  if (state.phase === 'game-over') {
+    throw new GameError('La partita è già terminata.', 'game_over');
+  }
+
+  switch (action.type) {
+    case 'KEEP_INITIAL_TICKETS':
+      handleKeepInitialTickets(state, playerId, action);
+      break;
+    case 'DRAW_TRAIN':
+      if (state.phase !== 'playing') {
+        throw new GameError('Non puoi pescare carte in questa fase.', 'wrong_phase');
+      }
+      handleDrawTrain(state, playerId, action);
+      break;
+    case 'DRAW_TICKETS':
+      if (state.phase !== 'playing') {
+        throw new GameError('Non puoi pescare biglietti in questa fase.', 'wrong_phase');
+      }
+      handleDrawTickets(state, playerId);
+      break;
+    case 'KEEP_TICKETS':
+      handleKeepTickets(state, playerId, action);
+      break;
+    case 'CLAIM_ROUTE':
+      if (state.phase !== 'playing') {
+        throw new GameError('Non puoi occupare tratte in questa fase.', 'wrong_phase');
+      }
+      handleClaimRoute(state, playerId, action);
+      break;
+    default:
+      throw new GameError('Azione sconosciuta.', 'unknown_action');
+  }
+
+  return state;
+}
+
+export function getView(state, viewerId) {
+  const viewer = state.players.find((player) => player.id === viewerId) ?? null;
+  const actorId = currentActorId(state);
+  const routes = { ...state.routes };
+  const setupPending =
+    state.phase === 'setup' ? state.players.filter((player) => player.initialOptions.length > 0) : [];
+  const viewerChoosing =
+    state.phase === 'setup' && Boolean(viewer && viewer.initialOptions.length > 0);
+  const actingId =
+    state.phase === 'setup'
+      ? viewerChoosing
+        ? viewer.id
+        : setupPending[0]?.id ?? null
+      : actorId;
+  const viewerCanAct =
+    state.phase === 'setup' ? viewerChoosing : Boolean(viewer && actorId === viewer.id);
+  const viewerTickets = viewer ? ticketStatus(state, viewer.id, viewer.tickets) : [];
+
+  return {
+    version: state.version,
+    phase: state.phase,
+    turnPlayerId: state.phase === 'playing' ? state.players[state.turn]?.id : null,
+    actingPlayerId: actingId,
+    setupPlayerId: state.phase === 'setup' ? setupPending[0]?.id ?? null : null,
+    setupPendingIds: setupPending.map((player) => player.id),
+    ticketChoicePlayerId: state.pendingTicketPlayer,
+    players: state.players.map((player) => ({
+      id: player.id,
+      name: player.name,
+      colorId: player.colorId,
+      trains: player.trains,
+      score: player.score,
+      handCount: player.hand.length,
+      ticketCount: player.tickets.length,
+    })),
+    you: viewer
+      ? {
+          id: viewer.id,
+          hand: [...viewer.hand],
+          tickets: viewerTickets.map((ticket) => ({ ...ticket })),
+          initialOptions: viewer.initialOptions.map((ticket) => ({ ...ticket })),
+          pendingTickets:
+            state.pendingTicketPlayer === viewer.id
+              ? state.pendingTickets.map((ticket) => ({ ...ticket }))
+              : [],
+        }
+      : null,
+    canAct: Boolean(viewerCanAct),
+    faceUp: [...state.faceUp],
+    drawsThisTurn: state.drawsThisTurn ?? 0,
+    trainDeckCount: state.trainDeck.length,
+    trainDiscardCount: state.trainDiscard.length,
+    ticketDeckCount: state.ticketDeck.length,
+    routes,
+    log: state.log.slice(-80),
+    finalTurnsRemaining: state.finalTurnsRemaining,
+    endTriggeredBy: state.endTriggeredBy,
+    results: state.results,
+    rules: {
+      playerCount: state.players.length,
+      doubleRoutesClosed: state.players.length <= 3,
+      initialTickets: state.options.initialTickets,
+    },
+  };
+}

@@ -1,0 +1,285 @@
+import { BOARD, CITIES, ROUTES } from '../../engine/data.js';
+
+const W = BOARD.width;
+const H = BOARD.height;
+
+export const CITY_R = 13;
+export const BAND_H = 14;
+export const LANE = 11;
+const TRIM = 23;
+const CAR_GAP = 3.2;
+const SPREAD = 18;
+const FAN_ANGLE = 0.95;
+const MAX_FAN = 20;
+const CURVE_STEPS = 64;
+
+// Le coordinate città sono espresse con la latitudine crescente verso l'alto:
+// in SVG l'asse Y punta in basso, quindi va ribaltato una volta qui.
+export const CITY_POINTS = new Map(
+  CITIES.map((city) => [city.id, { x: city.x * W, y: H - city.y * H }]),
+);
+
+function angleBetween(from, to) {
+  return Math.atan2(to.y - from.y, to.x - from.x);
+}
+
+function spreadRing(entries) {
+  const count = entries.length;
+  if (count < 2) return;
+
+  let largest = -1;
+  let after = 0;
+  for (let index = 0; index < count; index++) {
+    const current = entries[index];
+    const next = entries[(index + 1) % count];
+    const gap = (next.angle - current.angle + Math.PI * 2) % (Math.PI * 2);
+    if (gap > largest) {
+      largest = gap;
+      after = (index + 1) % count;
+    }
+  }
+
+  const ordered = [];
+  for (let step = 0; step < count; step++) {
+    const index = (after + step) % count;
+    const entry = entries[index];
+    const angle = entry.angle + (index < after ? Math.PI * 2 : 0);
+    ordered.push({ entry, angle, offset: 0 });
+  }
+
+  const half = (entry) => SPREAD / 2 + (entry.routes.length > 1 ? LANE : 0);
+
+  for (let pass = 0; pass < 10; pass++) {
+    let moved = false;
+    for (let index = 0; index < ordered.length - 1; index++) {
+      const left = ordered[index];
+      const right = ordered[index + 1];
+      const gap = right.angle - left.angle;
+      if (gap > FAN_ANGLE) continue;
+      const natural = TRIM * Math.sin(gap) * 0.85;
+      const required = half(left.entry) + half(right.entry) - natural;
+      if (required <= 0) continue;
+      const current = right.offset - left.offset;
+      if (current >= required) continue;
+      const push = (required - current) / 2;
+      left.offset -= push;
+      right.offset += push;
+      moved = true;
+    }
+    if (!moved) break;
+  }
+
+  for (const item of ordered) {
+    item.entry.offset = Math.max(-MAX_FAN, Math.min(MAX_FAN, item.offset));
+  }
+}
+
+const endpointOffsets = new Map();
+
+function prepare() {
+  const byCity = new Map();
+
+  for (const route of ROUTES) {
+    for (const end of ['a', 'b']) {
+      const cityId = route[end];
+      const otherId = route[end === 'a' ? 'b' : 'a'];
+      const city = CITY_POINTS.get(cityId);
+      const other = CITY_POINTS.get(otherId);
+      const key = route.pairId ? `pair:${route.pairId}` : `route:${route.id}`;
+      if (!byCity.has(cityId)) byCity.set(cityId, new Map());
+      const groups = byCity.get(cityId);
+      if (!groups.has(key)) {
+        groups.set(key, {
+          angle: angleBetween(city, other),
+          offset: 0,
+          routes: [],
+        });
+      }
+      groups.get(key).routes.push({ route, end });
+    }
+  }
+
+  for (const groups of byCity.values()) {
+    const entries = [...groups.values()];
+    entries.sort((a, b) => a.angle - b.angle);
+    spreadRing(entries);
+    for (const entry of entries) {
+      for (const { route, end } of entry.routes) {
+        if (!endpointOffsets.has(route.id)) endpointOffsets.set(route.id, {});
+        endpointOffsets.get(route.id)[end] = entry.offset;
+      }
+    }
+  }
+}
+
+export const ROUTE_OFFSETS = endpointOffsets;
+
+prepare();
+
+function cubicPoint(p0, p1, p2, p3, t) {
+  const inv = 1 - t;
+  const a = inv * inv * inv;
+  const b = 3 * inv * inv * t;
+  const c = 3 * inv * t * t;
+  const d = t * t * t;
+  return {
+    x: a * p0.x + b * p1.x + c * p2.x + d * p3.x,
+    y: a * p0.y + b * p1.y + c * p2.y + d * p3.y,
+  };
+}
+
+function cubicTangent(p0, p1, p2, p3, t) {
+  const inv = 1 - t;
+  return {
+    x: 3 * inv * inv * (p1.x - p0.x) + 6 * inv * t * (p2.x - p1.x) + 3 * t * t * (p3.x - p2.x),
+    y: 3 * inv * inv * (p1.y - p0.y) + 6 * inv * t * (p2.y - p1.y) + 3 * t * t * (p3.y - p2.y),
+  };
+}
+
+function sampleCurve(p0, p1, p2, p3) {
+  const samples = [];
+  let length = 0;
+  let previous = p0;
+  for (let step = 0; step <= CURVE_STEPS; step++) {
+    const t = step / CURVE_STEPS;
+    const point = cubicPoint(p0, p1, p2, p3, t);
+    if (step > 0) {
+      length += Math.hypot(point.x - previous.x, point.y - previous.y);
+    }
+    samples.push({ t, point, length });
+    previous = point;
+  }
+  return samples;
+}
+
+function pointAtLength(samples, target, p0, p1, p2, p3) {
+  let low = 0;
+  let high = samples.length - 1;
+  while (low < high - 1) {
+    const middle = Math.floor((low + high) / 2);
+    if (samples[middle].length < target) low = middle;
+    else high = middle;
+  }
+  const before = samples[low];
+  const after = samples[high];
+  const span = after.length - before.length || 1;
+  const ratio = Math.max(0, Math.min(1, (target - before.length) / span));
+  const t = before.t + (after.t - before.t) * ratio;
+  const point = cubicPoint(p0, p1, p2, p3, t);
+  const tangent = cubicTangent(p0, p1, p2, p3, t);
+  return {
+    x: point.x,
+    y: point.y,
+    angle: (Math.atan2(tangent.y, tangent.x) * 180) / Math.PI,
+    t,
+  };
+}
+
+function lerp(a, b, t) {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+}
+
+function subCurve(p0, p1, p2, p3, t0, t1) {
+  const clamp0 = Math.max(0, Math.min(0.999, t0));
+  const clamp1 = Math.max(clamp0 + 0.001, Math.min(1, t1));
+  const a = lerp(p0, p1, clamp0);
+  const b = lerp(p1, p2, clamp0);
+  const c = lerp(p2, p3, clamp0);
+  const d = lerp(a, b, clamp0);
+  const e = lerp(b, c, clamp0);
+  const start = lerp(d, e, clamp0);
+
+  const right = [start, e, c, p3];
+  const u = clamp1 >= 1 ? 1 : (clamp1 - clamp0) / (1 - clamp0);
+  const r0 = lerp(right[0], right[1], u);
+  const r1 = lerp(right[1], right[2], u);
+  const r2 = lerp(right[2], right[3], u);
+  const s0 = lerp(r0, r1, u);
+  const s1 = lerp(r1, r2, u);
+  const end = lerp(s0, s1, u);
+  return [
+    start,
+    ...(u >= 1 ? [right[1], right[2], right[3]] : [s0, s1, end]),
+  ];
+}
+
+export function routeGeometry(route) {
+  const fromCity = CITY_POINTS.get(route.a);
+  const toCity = CITY_POINTS.get(route.b);
+  const offsets = endpointOffsets.get(route.id);
+
+  const startAngle = angleBetween(fromCity, toCity);
+  const endAngle = angleBetween(toCity, fromCity);
+  const dx = Math.cos(startAngle);
+  const dy = Math.sin(startAngle);
+  const perp = { x: -dy, y: dx };
+
+  const ax = fromCity.x + dx * TRIM + perp.x * offsets.a;
+  const ay = fromCity.y + dy * TRIM + perp.y * offsets.a;
+  const bx = toCity.x + Math.cos(endAngle) * TRIM - perp.x * offsets.b;
+  const by = toCity.y + Math.sin(endAngle) * TRIM - perp.y * offsets.b;
+
+  const chord = Math.hypot(bx - ax, by - ay) || 1;
+  const lane = route.pairId ? (route.lane === 0 ? -LANE : LANE) : 0;
+
+  const p0 = { x: ax, y: ay };
+  const p1 = {
+    x: ax + dx * chord * 0.33 + perp.x * lane * 1.33,
+    y: ay + dy * chord * 0.33 + perp.y * lane * 1.33,
+  };
+  const p2 = {
+    x: bx - dx * chord * 0.33 + perp.x * lane * 1.33,
+    y: by - dy * chord * 0.33 + perp.y * lane * 1.33,
+  };
+  const p3 = { x: bx, y: by };
+
+  const samples = sampleCurve(p0, p1, p2, p3);
+  const usable = samples[samples.length - 1].length;
+  const carWidth = Math.max(
+    11,
+    Math.min(34, (usable - (route.length - 1) * CAR_GAP) / route.length),
+  );
+  const total = route.length * carWidth + (route.length - 1) * CAR_GAP;
+  const lead = (usable - total) / 2;
+  const cars = [];
+  for (let index = 0; index < route.length; index++) {
+    const along = lead + carWidth / 2 + index * (carWidth + CAR_GAP);
+    const car = pointAtLength(samples, along, p0, p1, p2, p3);
+    cars.push({ ...car, width: carWidth, height: BAND_H });
+  }
+
+  const bandStart = cars[0].t;
+  const bandEnd = cars[cars.length - 1].t;
+  const bandCurve = subCurve(p0, p1, p2, p3, bandStart, bandEnd);
+  const bandPoints = [];
+  for (let step = 0; step <= 16; step++) {
+    bandPoints.push(
+      cubicPoint(bandCurve[0], bandCurve[1], bandCurve[2], bandCurve[3], step / 16),
+    );
+  }
+
+  return {
+    ax,
+    ay,
+    bx,
+    by,
+    p0,
+    p1,
+    p2,
+    p3,
+    path: `M ${ax.toFixed(1)} ${ay.toFixed(1)} C ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`,
+    bandPoints,
+    bandPath: `M ${bandPoints[0].x.toFixed(1)} ${bandPoints[0].y.toFixed(1)} ${bandPoints
+      .slice(1)
+      .map((point) => `L ${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
+      .join(' ')}`,
+    usable,
+    cars,
+    carWidth,
+    carHeight: BAND_H,
+    midX: (ax + bx) / 2,
+    midY: (ay + by) / 2,
+  };
+}
+
+export const ROUTE_GEOMETRY = new Map(ROUTES.map((route) => [route.id, routeGeometry(route)]));
