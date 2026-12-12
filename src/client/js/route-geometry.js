@@ -1,7 +1,4 @@
-import { BOARD, CITIES, ROUTES } from '../../engine/data.js';
-
-const W = BOARD.width;
-const H = BOARD.height;
+import { USA } from '../../engine/games/usa.js';
 
 export const CITY_R = 13;
 export const BAND_H = 14;
@@ -12,12 +9,6 @@ const SPREAD = 18;
 const FAN_ANGLE = 0.95;
 const MAX_FAN = 20;
 const CURVE_STEPS = 64;
-
-// Le coordinate città sono espresse con la latitudine crescente verso l'alto:
-// in SVG l'asse Y punta in basso, quindi va ribaltato una volta qui.
-export const CITY_POINTS = new Map(
-  CITIES.map((city) => [city.id, { x: city.x * W, y: H - city.y * H }]),
-);
 
 function angleBetween(from, to) {
   return Math.atan2(to.y - from.y, to.x - from.x);
@@ -73,48 +64,6 @@ function spreadRing(entries) {
     item.entry.offset = Math.max(-MAX_FAN, Math.min(MAX_FAN, item.offset));
   }
 }
-
-const endpointOffsets = new Map();
-
-function prepare() {
-  const byCity = new Map();
-
-  for (const route of ROUTES) {
-    for (const end of ['a', 'b']) {
-      const cityId = route[end];
-      const otherId = route[end === 'a' ? 'b' : 'a'];
-      const city = CITY_POINTS.get(cityId);
-      const other = CITY_POINTS.get(otherId);
-      const key = route.pairId ? `pair:${route.pairId}` : `route:${route.id}`;
-      if (!byCity.has(cityId)) byCity.set(cityId, new Map());
-      const groups = byCity.get(cityId);
-      if (!groups.has(key)) {
-        groups.set(key, {
-          angle: angleBetween(city, other),
-          offset: 0,
-          routes: [],
-        });
-      }
-      groups.get(key).routes.push({ route, end });
-    }
-  }
-
-  for (const groups of byCity.values()) {
-    const entries = [...groups.values()];
-    entries.sort((a, b) => a.angle - b.angle);
-    spreadRing(entries);
-    for (const entry of entries) {
-      for (const { route, end } of entry.routes) {
-        if (!endpointOffsets.has(route.id)) endpointOffsets.set(route.id, {});
-        endpointOffsets.get(route.id)[end] = entry.offset;
-      }
-    }
-  }
-}
-
-export const ROUTE_OFFSETS = endpointOffsets;
-
-prepare();
 
 function cubicPoint(p0, p1, p2, p3, t) {
   const inv = 1 - t;
@@ -203,83 +152,160 @@ function subCurve(p0, p1, p2, p3, t0, t1) {
   ];
 }
 
-export function routeGeometry(route) {
-  const fromCity = CITY_POINTS.get(route.a);
-  const toCity = CITY_POINTS.get(route.b);
-  const offsets = endpointOffsets.get(route.id);
+export function createGeometry(def) {
+  const W = def.board.width;
+  const H = def.board.height;
 
-  const startAngle = angleBetween(fromCity, toCity);
-  const endAngle = angleBetween(toCity, fromCity);
-  const dx = Math.cos(startAngle);
-  const dy = Math.sin(startAngle);
-  const perp = { x: -dy, y: dx };
-
-  const ax = fromCity.x + dx * TRIM + perp.x * offsets.a;
-  const ay = fromCity.y + dy * TRIM + perp.y * offsets.a;
-  const bx = toCity.x + Math.cos(endAngle) * TRIM - perp.x * offsets.b;
-  const by = toCity.y + Math.sin(endAngle) * TRIM - perp.y * offsets.b;
-
-  const chord = Math.hypot(bx - ax, by - ay) || 1;
-  const lane = route.pairId ? (route.lane === 0 ? -LANE : LANE) : 0;
-
-  const p0 = { x: ax, y: ay };
-  const p1 = {
-    x: ax + dx * chord * 0.33 + perp.x * lane * 1.33,
-    y: ay + dy * chord * 0.33 + perp.y * lane * 1.33,
-  };
-  const p2 = {
-    x: bx - dx * chord * 0.33 + perp.x * lane * 1.33,
-    y: by - dy * chord * 0.33 + perp.y * lane * 1.33,
-  };
-  const p3 = { x: bx, y: by };
-
-  const samples = sampleCurve(p0, p1, p2, p3);
-  const usable = samples[samples.length - 1].length;
-  const carWidth = Math.max(
-    11,
-    Math.min(34, (usable - (route.length - 1) * CAR_GAP) / route.length),
+  // Le coordinate città sono espresse con la latitudine crescente verso l'alto:
+  // in SVG l'asse Y punta in basso, quindi va ribaltato una volta qui.
+  const CITY_POINTS = new Map(
+    def.cities.map((city) => [city.id, { x: city.x * W, y: H - city.y * H }]),
   );
-  const total = route.length * carWidth + (route.length - 1) * CAR_GAP;
-  const lead = (usable - total) / 2;
-  const cars = [];
-  for (let index = 0; index < route.length; index++) {
-    const along = lead + carWidth / 2 + index * (carWidth + CAR_GAP);
-    const car = pointAtLength(samples, along, p0, p1, p2, p3);
-    cars.push({ ...car, width: carWidth, height: BAND_H });
+
+  const endpointOffsets = new Map();
+
+  function prepare() {
+    const byCity = new Map();
+
+    for (const route of def.routes) {
+      for (const end of ['a', 'b']) {
+        const cityId = route[end];
+        const otherId = route[end === 'a' ? 'b' : 'a'];
+        const city = CITY_POINTS.get(cityId);
+        const other = CITY_POINTS.get(otherId);
+        const key = route.pairId ? `pair:${route.pairId}` : `route:${route.id}`;
+        if (!byCity.has(cityId)) byCity.set(cityId, new Map());
+        const groups = byCity.get(cityId);
+        if (!groups.has(key)) {
+          groups.set(key, {
+            angle: angleBetween(city, other),
+            offset: 0,
+            routes: [],
+          });
+        }
+        groups.get(key).routes.push({ route, end });
+      }
+    }
+
+    for (const groups of byCity.values()) {
+      const entries = [...groups.values()];
+      entries.sort((a, b) => a.angle - b.angle);
+      spreadRing(entries);
+      for (const entry of entries) {
+        for (const { route, end } of entry.routes) {
+          if (!endpointOffsets.has(route.id)) endpointOffsets.set(route.id, {});
+          endpointOffsets.get(route.id)[end] = entry.offset;
+        }
+      }
+    }
   }
 
-  const bandStart = cars[0].t;
-  const bandEnd = cars[cars.length - 1].t;
-  const bandCurve = subCurve(p0, p1, p2, p3, bandStart, bandEnd);
-  const bandPoints = [];
-  for (let step = 0; step <= 16; step++) {
-    bandPoints.push(
-      cubicPoint(bandCurve[0], bandCurve[1], bandCurve[2], bandCurve[3], step / 16),
+  prepare();
+
+  function routeGeometry(route) {
+    const fromCity = CITY_POINTS.get(route.a);
+    const toCity = CITY_POINTS.get(route.b);
+    const offsets = endpointOffsets.get(route.id);
+
+    const startAngle = angleBetween(fromCity, toCity);
+    const endAngle = angleBetween(toCity, fromCity);
+    const dx = Math.cos(startAngle);
+    const dy = Math.sin(startAngle);
+    const perp = { x: -dy, y: dx };
+
+    const ax = fromCity.x + dx * TRIM + perp.x * offsets.a;
+    const ay = fromCity.y + dy * TRIM + perp.y * offsets.a;
+    const bx = toCity.x + Math.cos(endAngle) * TRIM - perp.x * offsets.b;
+    const by = toCity.y + Math.sin(endAngle) * TRIM - perp.y * offsets.b;
+
+    const chord = Math.hypot(bx - ax, by - ay) || 1;
+    const lane = route.pairId ? (route.lane === 0 ? -LANE : LANE) : 0;
+
+    const p0 = { x: ax, y: ay };
+    const p1 = {
+      x: ax + dx * chord * 0.33 + perp.x * lane * 1.33,
+      y: ay + dy * chord * 0.33 + perp.y * lane * 1.33,
+    };
+    const p2 = {
+      x: bx - dx * chord * 0.33 + perp.x * lane * 1.33,
+      y: by - dy * chord * 0.33 + perp.y * lane * 1.33,
+    };
+    const p3 = { x: bx, y: by };
+
+    const samples = sampleCurve(p0, p1, p2, p3);
+    const usable = samples[samples.length - 1].length;
+    const carWidth = Math.max(
+      11,
+      Math.min(34, (usable - (route.length - 1) * CAR_GAP) / route.length),
     );
+    const total = route.length * carWidth + (route.length - 1) * CAR_GAP;
+    const lead = (usable - total) / 2;
+    const cars = [];
+    for (let index = 0; index < route.length; index++) {
+      const along = lead + carWidth / 2 + index * (carWidth + CAR_GAP);
+      const car = pointAtLength(samples, along, p0, p1, p2, p3);
+      cars.push({ ...car, width: carWidth, height: BAND_H });
+    }
+
+    const bandStart = cars[0].t;
+    const bandEnd = cars[cars.length - 1].t;
+    const bandCurve = subCurve(p0, p1, p2, p3, bandStart, bandEnd);
+    const bandPoints = [];
+    for (let step = 0; step <= 16; step++) {
+      bandPoints.push(
+        cubicPoint(bandCurve[0], bandCurve[1], bandCurve[2], bandCurve[3], step / 16),
+      );
+    }
+
+    return {
+      ax,
+      ay,
+      bx,
+      by,
+      p0,
+      p1,
+      p2,
+      p3,
+      path: `M ${ax.toFixed(1)} ${ay.toFixed(1)} C ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`,
+      bandPoints,
+      bandPath: `M ${bandPoints[0].x.toFixed(1)} ${bandPoints[0].y.toFixed(1)} ${bandPoints
+        .slice(1)
+        .map((point) => `L ${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
+        .join(' ')}`,
+      usable,
+      cars,
+      carWidth,
+      carHeight: BAND_H,
+      midX: (ax + bx) / 2,
+      midY: (ay + by) / 2,
+    };
   }
+
+  const ROUTE_GEOMETRY = new Map(def.routes.map((route) => [route.id, routeGeometry(route)]));
 
   return {
-    ax,
-    ay,
-    bx,
-    by,
-    p0,
-    p1,
-    p2,
-    p3,
-    path: `M ${ax.toFixed(1)} ${ay.toFixed(1)} C ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)} ${bx.toFixed(1)} ${by.toFixed(1)}`,
-    bandPoints,
-    bandPath: `M ${bandPoints[0].x.toFixed(1)} ${bandPoints[0].y.toFixed(1)} ${bandPoints
-      .slice(1)
-      .map((point) => `L ${point.x.toFixed(1)} ${point.y.toFixed(1)}`)
-      .join(' ')}`,
-    usable,
-    cars,
-    carWidth,
-    carHeight: BAND_H,
-    midX: (ax + bx) / 2,
-    midY: (ay + by) / 2,
+    CITY_POINTS,
+    ROUTE_OFFSETS: endpointOffsets,
+    ROUTE_GEOMETRY,
+    routeGeometry,
   };
 }
 
-export const ROUTE_GEOMETRY = new Map(ROUTES.map((route) => [route.id, routeGeometry(route)]));
+const geometryCache = new Map();
+
+export function geometryFor(def) {
+  let geometry = geometryCache.get(def.id);
+  if (!geometry) {
+    geometry = createGeometry(def);
+    geometryCache.set(def.id, geometry);
+  }
+  return geometry;
+}
+
+const USA_GEOMETRY = geometryFor(USA);
+
+// Alias storici della definizione USA: il client esistente non cambia.
+export const CITY_POINTS = USA_GEOMETRY.CITY_POINTS;
+export const ROUTE_OFFSETS = USA_GEOMETRY.ROUTE_OFFSETS;
+export const ROUTE_GEOMETRY = USA_GEOMETRY.ROUTE_GEOMETRY;
+export const routeGeometry = USA_GEOMETRY.routeGeometry;

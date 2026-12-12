@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARD, CITIES, ROUTES } from '../src/engine/data.js';
-import { CITY_POINTS, ROUTE_GEOMETRY } from '../src/client/js/route-geometry.js';
+import { EUROPE } from '../src/engine/games/europe.js';
+import { CITY_POINTS, ROUTE_GEOMETRY, geometryFor } from '../src/client/js/route-geometry.js';
+import { placeCityLabels } from '../src/client/js/board-labels.js';
 
 function carPolygon(car) {
   const rad = (car.angle * Math.PI) / 180;
@@ -84,4 +86,65 @@ test('cars of unrelated routes do not overlap', () => {
   }
 
   assert.deepEqual(hits, []);
+});
+
+test('la geometria Europa copre tutte le tratte e resta nei limiti', () => {
+  const geometry = geometryFor(EUROPE);
+  assert.equal(geometryFor(EUROPE), geometry);
+  assert.equal(geometry.CITY_POINTS.size, 47);
+  assert.equal(geometry.ROUTE_GEOMETRY.size, 101);
+  for (const point of geometry.CITY_POINTS.values()) {
+    assert.ok(point.x >= 0 && point.x <= 1400);
+    assert.ok(point.y >= 0 && point.y <= 820);
+  }
+  for (const route of geometry.ROUTE_GEOMETRY.values()) {
+    assert.ok(Number.isFinite(route.cars[0].x));
+    assert.ok(route.cars.length > 0);
+    for (const car of route.cars) {
+      assert.ok(car.x >= 0 && car.x <= 1400);
+      assert.ok(car.y >= 0 && car.y <= 820);
+    }
+  }
+});
+
+function fakeLabelRoot(cities) {
+  const labels = cities.map((city) => ({
+    dataset: { cityId: city.id },
+    attributes: {},
+    setAttribute(name, value) {
+      this.attributes[name] = value;
+    },
+    getComputedTextLength() {
+      return 48;
+    },
+  }));
+  const group = { classList: { add() {} }, querySelectorAll: () => labels };
+  const leaders = { innerHTML: '', classList: { add() {} }, insertAdjacentHTML() {} };
+  return {
+    labels,
+    root: {
+      querySelector(selector) {
+        if (selector === '.city-labels') return group;
+        if (selector === '.city-leaders') return leaders;
+        return null;
+      },
+    },
+  };
+}
+
+test('le etichette USA ed Europa usano layout separati', () => {
+  const usa = fakeLabelRoot(CITIES);
+  placeCityLabels(usa.root);
+  const europe = fakeLabelRoot(EUROPE.cities);
+  placeCityLabels(europe.root, EUROPE);
+
+  for (const { labels } of [usa, europe]) {
+    for (const label of labels) {
+      const x = Number(label.attributes.x);
+      const y = Number(label.attributes.y);
+      assert.ok(Number.isFinite(x) && x >= 0 && x <= 1400, label.dataset.cityId);
+      assert.ok(Number.isFinite(y) && y >= 0 && y <= 820, label.dataset.cityId);
+      assert.ok(['start', 'middle', 'end'].includes(label.attributes['text-anchor']));
+    }
+  }
 });
