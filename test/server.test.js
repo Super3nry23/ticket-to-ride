@@ -40,8 +40,8 @@ async function call(urlPath, { method = 'GET', token, body } = {}) {
   return { status: response.status, data };
 }
 
-async function createRoom(name = 'Enrico') {
-  const result = await call('/api/rooms', { method: 'POST', body: { name } });
+async function createRoom(name = 'Enrico', options = {}) {
+  const result = await call('/api/rooms', { method: 'POST', body: { name, ...options } });
   assert.equal(result.status, 201);
   return result.data;
 }
@@ -62,6 +62,10 @@ test('creare una stanza restituisce codice, id e token senza esporli agli altri'
   assert.ok(room.token.length >= 20);
   assert.equal(room.room.status, 'lobby');
   assert.equal(room.room.playerCount, 1);
+  assert.equal(room.room.gameId, 'usa');
+  assert.equal(room.room.gameName, 'Stati Uniti');
+  assert.equal(room.room.variantId, 'base');
+  assert.equal(room.room.variantName, 'Base');
 
   const publicView = await call(`/api/rooms/${room.code}`);
   assert.equal(publicView.status, 200);
@@ -199,4 +203,96 @@ test('gli errori del motore diventano 400 senza rompere la stanza', async () => 
   const stillAlive = await call(`/api/rooms/${room.code}`, { token: guest.data.token });
   assert.equal(stillAlive.status, 200);
   assert.equal(stillAlive.data.game.phase, 'setup');
+});
+
+test('creare una stanza Europa conserva la scelta e la mostra', async () => {
+  const room = await createRoom('Enrico', { gameId: 'europe', variantId: 'base' });
+  assert.equal(room.room.gameId, 'europe');
+  assert.equal(room.room.gameName, 'Europa');
+  assert.equal(room.room.variantId, 'base');
+  assert.equal(room.room.variantName, 'Base');
+
+  const publicView = await call(`/api/rooms/${room.code}`);
+  assert.equal(publicView.status, 200);
+  assert.equal(publicView.data.gameId, 'europe');
+  assert.equal(publicView.data.gameName, 'Europa');
+  assert.equal(publicView.data.variantId, 'base');
+  assert.equal(publicView.data.variantName, 'Base');
+
+  const list = await call('/api/rooms');
+  const entry = list.data.rooms.find((item) => item.code === room.code);
+  assert.equal(entry.gameId, 'europe');
+  assert.equal(entry.gameName, 'Europa');
+  assert.equal(entry.variantId, 'base');
+  assert.equal(entry.variantName, 'Base');
+});
+
+test('un gioco o una variante sconosciuti vengono rifiutati', async () => {
+  const unknownGame = await call('/api/rooms', {
+    method: 'POST',
+    body: { name: 'X', gameId: 'marte' },
+  });
+  assert.equal(unknownGame.status, 400);
+  assert.match(unknownGame.data.error, /gioco/i);
+
+  const unknownVariant = await call('/api/rooms', {
+    method: 'POST',
+    body: { name: 'X', gameId: 'europe', variantId: '1912' },
+  });
+  assert.equal(unknownVariant.status, 400);
+  assert.match(unknownVariant.data.error, /variante/i);
+});
+
+test('avviare una stanza Europa crea lo stato Europa', async () => {
+  const room = await createRoom('Enrico', { gameId: 'europe', variantId: 'base' });
+  const guest = await call(`/api/rooms/${room.code}/join`, {
+    method: 'POST',
+    body: { name: 'Anna' },
+  });
+  assert.equal(guest.status, 200);
+
+  const started = await call(`/api/rooms/${room.code}/start`, {
+    method: 'POST',
+    token: room.token,
+  });
+  assert.equal(started.status, 200);
+  assert.equal(started.data.game.game, 'europe');
+  assert.equal(started.data.game.variant, 'base');
+  assert.equal(started.data.game.phase, 'setup');
+  assert.equal(started.data.game.you.initialOptions.length, 4);
+  assert.equal(started.data.game.you.initialOptions.filter((ticket) => ticket.long).length, 1);
+
+  const guestView = await call(`/api/rooms/${room.code}`, { token: guest.data.token });
+  assert.equal(guestView.status, 200);
+  assert.equal(guestView.data.game.you.initialOptions.length, 4);
+  assert.equal(guestView.data.game.you.initialOptions.filter((ticket) => ticket.long).length, 1);
+});
+
+test('le stanze esistenti senza gioco salvato restano Stati Uniti base', async () => {
+  const room = await createRoom();
+  const stored = app.rooms.get(room.code);
+  delete stored.gameId;
+  delete stored.variantId;
+
+  const publicView = await call(`/api/rooms/${room.code}`);
+  assert.equal(publicView.data.gameId, 'usa');
+  assert.equal(publicView.data.gameName, 'Stati Uniti');
+  assert.equal(publicView.data.variantId, 'base');
+  assert.equal(publicView.data.variantName, 'Base');
+
+  const guest = await call(`/api/rooms/${room.code}/join`, {
+    method: 'POST',
+    body: { name: 'Anna' },
+  });
+  const started = await call(`/api/rooms/${room.code}/start`, {
+    method: 'POST',
+    token: room.token,
+  });
+  assert.equal(started.status, 200);
+  assert.equal(started.data.game.game, 'usa');
+  assert.equal(started.data.game.variant, 'base');
+
+  const guestView = await call(`/api/rooms/${room.code}`, { token: guest.data.token });
+  assert.equal(guestView.status, 200);
+  assert.equal(guestView.data.game.you.initialOptions.length, 3);
 });

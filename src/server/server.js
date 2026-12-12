@@ -5,11 +5,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 import crypto from 'node:crypto';
 import { createGame, applyAction, getView, GameError } from '../engine/game.js';
+import { DEFAULT_GAME_ID, gameById } from '../engine/games/index.js';
 import { PLAYER_COLORS } from '../engine/data.js';
 
 const MAX_PLAYERS = 5;
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const DEFAULT_VARIANT_ID = 'base';
+const VARIANT_NAMES = { base: 'Base' };
 const SERVER_FILE = fileURLToPath(import.meta.url);
 const DEFAULT_CLIENT_DIR = path.resolve(path.dirname(SERVER_FILE), '../client');
 const ENGINE_DIR = path.resolve(path.dirname(SERVER_FILE), '../engine');
@@ -107,10 +110,30 @@ function playerFor(room, token) {
   return room.players.find((player) => player.token === token) ?? null;
 }
 
+function roomGameId(room) {
+  return room.gameId ?? DEFAULT_GAME_ID;
+}
+
+function roomVariantId(room) {
+  return room.variantId ?? DEFAULT_VARIANT_ID;
+}
+
+function gameSummary(room) {
+  const game = gameById(roomGameId(room));
+  const variantId = roomVariantId(room);
+  return {
+    gameId: game.id,
+    gameName: game.label,
+    variantId,
+    variantName: VARIANT_NAMES[variantId] ?? variantId,
+  };
+}
+
 function lobbyView(room, viewer) {
   return {
     code: room.code,
     status: room.status,
+    ...gameSummary(room),
     hostId: room.hostId,
     maxPlayers: MAX_PLAYERS,
     playerCount: room.players.length,
@@ -134,6 +157,7 @@ function publicRoomView(room) {
   return {
     code: room.code,
     status: room.status,
+    ...gameSummary(room),
     playerCount: room.players.length,
     maxPlayers: MAX_PLAYERS,
     joinable: room.status === 'lobby' && room.players.length < MAX_PLAYERS,
@@ -147,6 +171,7 @@ function openRoomList(rooms) {
     .slice(0, 12)
     .map((room) => ({
       code: room.code,
+      ...gameSummary(room),
       hostName: room.players[0]?.name ?? '',
       playerCount: room.players.length,
       maxPlayers: MAX_PLAYERS,
@@ -226,10 +251,18 @@ export function createApp({
           const body = await readJSON(request);
           const name = cleanName(body.name);
           if (!name) throw httpError(400, 'Inserisci un nome.');
+          const game = gameById(body.gameId ?? DEFAULT_GAME_ID);
+          if (!game) throw httpError(400, 'Gioco sconosciuto.');
+          const variantId = body.variantId ?? DEFAULT_VARIANT_ID;
+          if (variantId !== DEFAULT_VARIANT_ID) {
+            throw httpError(400, 'Variante sconosciuta.');
+          }
           const code = roomCode(rooms);
           const room = {
             code,
             status: 'lobby',
+            gameId: game.id,
+            variantId,
             hostId: 'p1',
             players: [
               {
@@ -313,6 +346,8 @@ export function createApp({
             throw httpError(409, 'Servono almeno 2 giocatori.');
           }
           room.state = createGame({
+            gameId: roomGameId(room),
+            variant: roomVariantId(room),
             players: room.players.map(({ id, name, colorId }) => ({ id, name, colorId })),
             seed: crypto.randomInt(0, 2 ** 31),
           });
