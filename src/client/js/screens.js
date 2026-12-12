@@ -1,45 +1,80 @@
-import { BOARD, CITIES, PLAYER_COLORS } from '../../engine/data.js';
+import { PLAYER_COLORS } from '../../engine/data.js';
 import { esc } from './dom.js';
 import { icon } from './icons.js';
 import { cardArtMarkup } from './card-art.js';
+import { CLIENT_GAMES, clientGame } from './games.js';
 import { getSoundVolume, isSoundEnabled } from './sound.js';
-import { LAND_PATH, STATES_PATH } from './map-art.js';
 
-const CITY_POINTS = new Map(
-  CITIES.map((city) => [city.id, [city.x * BOARD.width, city.y * BOARD.height]]),
-);
-
-const SCENIC_ROUTES = [
-  ['seattle', 'helena', 'duluth', 'chicago', 'new-york'],
-  ['los-angeles', 'denver', 'kansas-city', 'st-louis', 'atlanta', 'miami'],
-  ['vancouver', 'calgary', 'winnipeg', 'sault-ste-marie', 'montreal'],
-  ['san-francisco', 'salt-lake-city', 'denver', 'omaha', 'chicago'],
+const EXPANSIONS = [
+  'Europa Allargata',
+  'Mega Europa',
+  'Grandi Città',
+  'Magazzini & Depositi',
 ];
 
-function homeMapSvg() {
-  const routes = SCENIC_ROUTES.map((route) => {
-    const points = route.map((id) => CITY_POINTS.get(id));
-    const d = points.map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+function gameMark(def) {
+  return def.id === 'usa' ? 'USA' : def.label;
+}
+
+function homeMapSvg(gameId) {
+  const def = clientGame(gameId);
+  const { width, height } = def.board;
+  const points = new Map(
+    def.cities.map((city) => [city.id, [city.x * width, city.y * height]]),
+  );
+  const routes = def.art.scenicRoutes.map((route) => {
+    const path = route.map((id) => points.get(id));
+    const d = path
+      .map(([x, y], index) => `${index === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`)
+      .join('');
     return `<path class="home-route" d="${d}"/>`;
   }).join('');
-  const dots = SCENIC_ROUTES.flat()
-    .filter((id, index, list) => list.indexOf(id) === index)
+  const dots = [...new Set(def.art.scenicRoutes.flat())]
     .map((id) => {
-      const [x, y] = CITY_POINTS.get(id);
+      const [x, y] = points.get(id);
       return `<circle class="home-stop" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5"/>`;
     })
     .join('');
-  return `<svg class="home-map-svg" viewBox="0 0 ${BOARD.width} ${BOARD.height}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <path class="home-land" d="${LAND_PATH}"/>
-    <path class="home-states" d="${STATES_PATH}"/>
+  return `<svg class="home-map-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <path class="home-land" d="${def.art.land}"/>
+    <path class="home-states" d="${def.art.borders}"/>
     <g class="home-routes">${routes}${dots}</g>
   </svg>`;
 }
 
-export function brand(extra = '') {
+function gamePicker(activeId, action) {
+  return `<div class="game-picker" role="group" aria-label="Scegli il tabellone">
+    ${CLIENT_GAMES.map((game) => {
+      const selected = game.id === activeId;
+      const hint =
+        game.id === 'usa' ? 'Da costa a costa' : 'Capitali, stazioni e traghetti';
+      return `<button type="button" class="game-choice ${selected ? 'is-selected' : ''}" data-action="${action}" data-game="${game.id}" aria-pressed="${selected}" aria-label="Tabellone ${esc(game.label)}">
+        <b>${esc(game.label)}</b>
+        <small>${esc(hint)}</small>
+      </button>`;
+    }).join('')}
+  </div>`;
+}
+
+function expansionChips() {
+  return `<div class="expansion-chips" aria-label="Espansioni Europa">
+    <span class="chip">Base ${icon('check', 13)}</span>
+    ${EXPANSIONS.map(
+      (name) =>
+        `<span class="chip chip-disabled" aria-disabled="true">${esc(name)} · Prossimamente</span>`,
+    ).join('')}
+  </div>`;
+}
+
+function gameBadge(def, modifier = '') {
+  return `<span class="game-badge ${modifier}">${esc(gameMark(def))}</span>`;
+}
+
+export function brand(extra = '', def = null) {
+  const mark = def ? gameMark(def) : 'USA';
   return `<div class="brand ${extra}">
     <span class="brand-mark">${icon('train', 20)}</span>
-    <span class="brand-text">Ticket to Ride <em>USA</em></span>
+    <span class="brand-text">Ticket to Ride <em>${esc(mark)}</em></span>
   </div>`;
 }
 
@@ -68,23 +103,27 @@ export function roomsListInner(ctx) {
     return `<p class="room-empty">${icon('train', 14)} Nessuna stanza aperta. Creane una tu.</p>`;
   }
   return rooms
-    .map(
-      (room) => `<button class="room-row" data-action="quick-join" data-code="${esc(room.code)}" aria-label="Entra nella stanza ${esc(room.code)} di ${esc(room.hostName || 'un amico')}">
+    .map((room) => {
+      const def = clientGame(room.gameId);
+      return `<button class="room-row" data-action="quick-join" data-code="${esc(room.code)}" aria-label="Entra nella stanza ${esc(room.code)} di ${esc(room.hostName || 'un amico')}, tabellone ${esc(def.label)}">
         <span class="room-code">${esc(room.code)}</span>
         <span class="room-meta">
           <b>${esc(room.hostName || 'Stanza aperta')}</b>
-          <small>${room.playerCount} / ${room.maxPlayers} giocatori · in attesa</small>
+          <small>${gameBadge(def)} ${room.playerCount} / ${room.maxPlayers} giocatori · in attesa</small>
         </span>
         <span class="room-go">Entra ${icon('arrowRight', 13)}</span>
-      </button>`,
-    )
+      </button>`;
+    })
     .join('');
 }
 
-function subnav(ctx, { back = 'nav-home', backLabel = 'Indietro', right = '' } = {}) {
+function subnav(
+  ctx,
+  { back = 'nav-home', backLabel = 'Indietro', right = '', game = null } = {},
+) {
   return `<header class="subnav">
     <button class="iconbtn" data-action="${back}" aria-label="${esc(backLabel)}" title="${esc(backLabel)}">${icon('arrowLeft', 20)}</button>
-    ${brand()}
+    ${brand('', game)}
     <div class="subnav-right">
       ${right}
       ${soundControl()}
@@ -99,11 +138,40 @@ export function renderHome(ctx) {
   const busy = ctx.busy;
   const joinCode = ctx.home.joinCode ?? '';
   const inviteRoom = ctx.home.inviteRoom ?? '';
+  const def = clientGame(ctx.home.gameId);
+  const europe = def.id === 'europe';
+  const hero = europe
+    ? {
+        eyebrow: 'Il classico ferroviario · Europa',
+        title: 'Attraversa l’Europa.<br /><em>Un vagone alla volta.</em>',
+        lede: 'Collega le capitali del continente, attraversa gallerie e traghetti e completa i biglietti nascosti prima degli altri. Stazioni, regole ufficiali e nessuna pubblicità.',
+        badges: [
+          `${icon('users', 15)} 2–5 giocatori`,
+          `${icon('clock', 15)} 45–60 minuti`,
+          `${icon('route', 15)} Stazioni e traghetti`,
+        ],
+        from: 'Edinburgh',
+        to: 'Athina',
+        foot: 'Europa',
+      }
+    : {
+        eyebrow: 'Il classico ferroviario · Stati Uniti',
+        title: 'Unisci gli Stati Uniti.<br /><em>Un vagone alla volta.</em>',
+        lede: "Costruisci tratte, completa biglietti nascosti e collega le città prima degli altri. Regole ufficiali, un'interfaccia tutta nuova e nessuna pubblicità.",
+        badges: [
+          `${icon('users', 15)} 2–5 giocatori`,
+          `${icon('clock', 15)} 45–60 minuti`,
+          `${icon('lock', 15)} Stanze private`,
+        ],
+        from: 'New York',
+        to: 'Los Angeles',
+        foot: 'USA',
+      };
 
   const saveBanner = save
     ? `<button class="resume-banner" data-action="resume-local">
         <span class="resume-icon">${icon('clock', 20)}</span>
-        <span class="resume-copy"><small>Partita in sospeso</small><b>${esc(save.names.join(' · '))}</b></span>
+        <span class="resume-copy"><small>Partita in sospeso ${gameBadge(clientGame(save.gameId), 'game-badge--dark')}</small><b>${esc(save.names.join(' · '))}</b></span>
         <span class="resume-go">Riprendi ${icon('arrowRight', 16)}</span>
       </button>`
     : '';
@@ -148,10 +216,10 @@ export function renderHome(ctx) {
     </form>`;
 
   return `<div class="home">
-    <div class="home-map">${homeMapSvg()}</div>
+    <div class="home-map">${homeMapSvg(def.id)}</div>
     <div class="home-glow" aria-hidden="true"></div>
     <header class="home-nav">
-      ${brand()}
+      ${brand('', def)}
       <nav class="home-nav-actions">
         <span class="offline-pill">${icon('wifi', 14)} Offline pronto</span>
         ${soundControl()}
@@ -161,13 +229,11 @@ export function renderHome(ctx) {
 
     <main class="home-main">
       <section class="hero">
-        <p class="eyebrow"><span class="eyebrow-rule"></span> Il classico ferroviario · Stati Uniti</p>
-        <h1>Unisci gli Stati Uniti.<br /><em>Un vagone alla volta.</em></h1>
-        <p class="hero-lede">Costruisci tratte, completa biglietti nascosti e collega le città prima degli altri. Regole ufficiali, un'interfaccia tutta nuova e nessuna pubblicità.</p>
+        <p class="eyebrow"><span class="eyebrow-rule"></span> ${hero.eyebrow}</p>
+        <h1>${hero.title}</h1>
+        <p class="hero-lede">${hero.lede}</p>
         <div class="hero-badges">
-          <span>${icon('users', 15)} 2–5 giocatori</span>
-          <span>${icon('clock', 15)} 45–60 minuti</span>
-          <span>${icon('lock', 15)} Stanze private</span>
+          ${hero.badges.map((badge) => `<span>${badge}</span>`).join('')}
         </div>
         <div class="hero-fan" aria-hidden="true">
           <span class="hero-card card card--red hero-card--1">${cardArtMarkup('red')}<span class="card-name">Rossa</span></span>
@@ -177,11 +243,11 @@ export function renderHome(ctx) {
         <div class="ticket-stub" aria-hidden="true">
           <div class="stub-top"><span>TICKET TO RIDE</span><span>N° 001</span></div>
           <div class="stub-route">
-            <div class="stub-city"><small>DA</small><b>New York</b></div>
+            <div class="stub-city"><small>DA</small><b>${hero.from}</b></div>
             <div class="stub-track"><i></i>${icon('train', 22)}<i></i></div>
-            <div class="stub-city stub-city--right"><small>A</small><b>Los Angeles</b></div>
+            <div class="stub-city stub-city--right"><small>A</small><b>${hero.to}</b></div>
           </div>
-          <div class="stub-foot"><span>21 punti</span><span>Classe unica</span><span>USA</span></div>
+          <div class="stub-foot"><span>21 punti</span><span>Classe unica</span><span>${hero.foot}</span></div>
         </div>
       </section>
 
@@ -200,6 +266,7 @@ export function renderHome(ctx) {
           <button class="tab ${tab === 'create' ? 'is-active' : ''}" data-action="home-tab" data-tab="create" role="tab" aria-selected="${tab === 'create'}">Crea stanza</button>
           <button class="tab ${tab === 'join' ? 'is-active' : ''}" data-action="home-tab" data-tab="join" role="tab" aria-selected="${tab === 'join'}">Entra con un codice</button>
         </div>
+        ${tab === 'create' ? `<div class="board-picker">${gamePicker(def.id, 'pick-game')}${europe ? expansionChips() : ''}</div>` : ''}
         ${inviteRoom ? `<p class="invite-banner">${icon('link', 15)} Invito alla stanza <b>${esc(inviteRoom)}</b>. Inserisci il tuo nome per entrare.</p>` : ''}
         ${tab === 'create' ? createForm : joinForm}
         <section class="room-board" aria-labelledby="room-board-title">
@@ -238,6 +305,9 @@ export function renderHome(ctx) {
 }
 
 export function renderSetup(ctx) {
+  const def = clientGame(ctx.setup.gameId);
+  const { rules } = def;
+  const europe = def.id === 'europe';
   const count = ctx.setup.count;
   const buttons = [2, 3, 4, 5]
     .map(
@@ -257,13 +327,23 @@ export function renderSetup(ctx) {
     </div>`;
   }).join('');
 
+  const stationItem =
+    rules.stationsPerPlayer > 0
+      ? `<li><b>${rules.stationsPerPlayer}</b><span>stazioni a testa</span></li>`
+      : '';
+  const initialTickets = rules.initialLongTickets + rules.initialTickets;
+
   return `<div class="subpage">
-    ${subnav(ctx)}
+    ${subnav(ctx, { game: def })}
     <main class="setup-shell">
       <form class="panel setup-card" data-form="start-local">
         <p class="eyebrow">Nuova partita locale</p>
         <h1>Chi sale a bordo?</h1>
         <p class="setup-lede">Scegliete i nomi e mettetevi comodi. La scelta dei biglietti iniziali sarà riservata a ogni giocatore.</p>
+        <div class="field">
+          <span>Tabellone</span>
+          ${gamePicker(def.id, 'setup-game')}
+        </div>
         <div class="field">
           <span>Numero di giocatori</span>
           <div class="segmented" role="group" aria-label="Numero di giocatori">${buttons}</div>
@@ -287,15 +367,16 @@ export function renderSetup(ctx) {
           <p class="eyebrow">La partita</p>
           <h2>Un tabellone,<br />quattro amici.</h2>
           <ul class="aside-list">
-            <li><b>45</b><span>vagoni a testa</span></li>
-            <li><b>110</b><span>carte treno</span></li>
-            <li><b>30</b><span>biglietti destinazione</span></li>
-            <li><b>3</b><span>biglietti iniziali, tienine almeno 2</span></li>
+            <li><b>${rules.trainsPerPlayer}</b><span>vagoni a testa</span></li>
+            ${stationItem}
+            <li><b>${def.trainCards.length}</b><span>carte treno</span></li>
+            <li><b>${def.tickets.length}</b><span>biglietti destinazione</span></li>
+            <li><b>${initialTickets}</b><span>biglietti iniziali, tienine almeno ${rules.initialKeepMin}</span></li>
           </ul>
-          <div class="aside-note">${icon('info', 15)} Regole classiche USA: la partita scatta quando un giocatore resta con 2 vagoni o meno.</div>
+          <div class="aside-note">${icon('info', 15)} ${europe ? 'Regole Europa: stazioni, gallerie e traghetti. La partita scatta quando un giocatore resta con 2 vagoni o meno.' : 'Regole classiche USA: la partita scatta quando un giocatore resta con 2 vagoni o meno.'}</div>
           <button class="btn btn--quiet btn--small" data-action="open-rules">${icon('book', 15)} Ripassa le regole</button>
         </div>
-        <div class="setup-map" aria-hidden="true">${icon('route', 52)}<span>Da costa a costa.</span></div>
+        <div class="setup-map" aria-hidden="true">${icon('route', 52)}<span>${europe ? 'Da Lisbona a Costantinopoli.' : 'Da costa a costa.'}</span></div>
       </aside>
     </main>
   </div>`;
@@ -309,6 +390,8 @@ export function renderLobby(ctx) {
       <main class="lobby-shell"><div class="panel lobby-card"><div class="loading">${icon('train', 28)}<p>Entro nella stanza…</p><span class="loading-bar"></span></div></div></main>
     </div>`;
   }
+  const def = clientGame(room.gameId);
+  const variantName = room.variantName ?? 'Base';
   const isHost = room.you?.isHost || room.hostId === room.you?.id;
   const inviteLink = `${location.origin}${location.pathname}?room=${room.code}`;
   const players = room.players ?? [];
@@ -340,15 +423,15 @@ export function renderLobby(ctx) {
       </div>`;
 
   return `<div class="subpage">
-    ${subnav(ctx, { back: 'leave-room', backLabel: 'Abbandona la stanza' })}
+    ${subnav(ctx, { back: 'leave-room', backLabel: 'Abbandona la stanza', game: def })}
     <main class="lobby-shell">
       <section class="panel lobby-card">
-        <p class="eyebrow">Stanza privata</p>
+        <p class="eyebrow">Stanza privata ${gameBadge(def)}</p>
         <div class="lobby-code">
           <h1>${esc(room.code)}</h1>
           <button class="iconbtn iconbtn--paper" data-action="copy-code" aria-label="Copia il codice" title="Copia il codice">${icon('copy', 18)}</button>
         </div>
-        <p class="lobby-lede">Condividi il codice con i tuoi amici. Chi non lo ha non può entrare.</p>
+        <p class="lobby-lede">Tabellone <b>${esc(room.gameName ?? def.label)}</b> · variante ${esc(variantName)}. Condividi il codice con i tuoi amici. Chi non lo ha non può entrare.</p>
         <button class="invite-link" data-action="copy-link" title="Copia il link d'invito">
           <span>${icon('link', 15)} <code>${esc(inviteLink)}</code></span>
           <b>${icon('copy', 15)} Copia link</b>

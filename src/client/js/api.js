@@ -39,8 +39,8 @@ export function listRooms() {
   return request('/api/rooms');
 }
 
-export function createRoom(name) {
-  return request('/api/rooms', { method: 'POST', body: { name } });
+export function createRoom(name, gameId = 'usa', variantId = 'base') {
+  return request('/api/rooms', { method: 'POST', body: { name, gameId, variantId } });
 }
 
 export function joinRoom(code, name) {

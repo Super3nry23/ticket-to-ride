@@ -1,3 +1,5 @@
+import { clientGame } from './games.js';
+
 const LOCAL_KEY = 'ttr:local:v1';
 const ONLINE_KEY = 'ttr:online:v1';
 
@@ -28,6 +30,29 @@ function remove(key) {
   }
 }
 
+// Porta i salvataggi precedenti al contratto attuale senza alterare lo stato
+// della partita: i campi già presenti restano com'erano.
+export function normalizeGame(game) {
+  if (!game || typeof game !== 'object') return game;
+  const def = clientGame(game.game);
+  return {
+    ...game,
+    game: def.id,
+    variant: game.variant ?? 'base',
+    players: Array.isArray(game.players)
+      ? game.players.map((player) => ({
+          ...player,
+          stationsLeft: player.stationsLeft ?? 0,
+          stations: player.stations ?? [],
+        }))
+      : game.players,
+    stationCities: game.stationCities ?? {},
+    pendingTunnel: game.pendingTunnel ?? null,
+    longTicketDeck: game.longTicketDeck ?? [],
+    options: game.options ?? { ...def.rules },
+  };
+}
+
 export function saveLocalGame({ game, privacy }) {
   if (!game) return false;
   return write(LOCAL_KEY, {
@@ -46,7 +71,7 @@ export function loadLocalGame() {
     remove(LOCAL_KEY);
     return null;
   }
-  return { ...payload, game };
+  return { ...payload, game: normalizeGame(game) };
 }
 
 export function clearLocalGame() {

@@ -28,6 +28,7 @@ import {
   clearOnlineSession,
   loadLocalGame,
   loadOnlineSession,
+  normalizeGame,
   saveLocalGame,
   saveOnlineSession,
 } from './storage.js';
@@ -50,6 +51,7 @@ const ctx = {
     joinCode: inviteCode,
     inviteRoom: inviteCode,
     name: '',
+    gameId: 'usa',
     rooms: [],
     roomsLoaded: false,
     roomsError: false,
@@ -58,6 +60,7 @@ const ctx = {
     count: 2,
     names: ['', '', '', '', ''],
     privacy: true,
+    gameId: 'usa',
   },
   local: null,
   online: null,
@@ -90,10 +93,13 @@ document.body.append(modalRoot);
 
 function summarizeLocal(payload) {
   if (!payload) return null;
+  const game = normalizeGame(payload.game);
   return {
-    names: payload.game.players.map((player) => player.name),
-    phase: payload.game.phase,
+    names: game.players.map((player) => player.name),
+    phase: game.phase,
     savedAt: payload.savedAt,
+    gameId: game.game,
+    gameLabel: clientGame(game.game).label,
   };
 }
 
@@ -138,6 +144,7 @@ function activeGameId() {
     ctx.local?.game?.game ??
     ctx.online?.view?.game ??
     ctx.online?.room?.gameId ??
+    (ctx.screen === 'setup' ? ctx.setup?.gameId : null) ??
     ctx.home?.gameId ??
     'usa'
   );
@@ -389,6 +396,7 @@ const FOCUS_ATTRS = [
   ['data-count', (el) => el.dataset.count],
   ['data-tab', (el) => el.dataset.tab],
   ['data-setup-name', (el) => el.dataset.setupName],
+  ['data-game', (el) => el.dataset.game],
 ];
 
 // Costruisce un selettore stabile per riportare il focus sullo stesso comando
@@ -496,8 +504,16 @@ function render() {
     document.title = `Partita in corso — Ticket to Ride ${def.label}`;
   } else if (ctx.screen === 'lobby') {
     document.title = 'Stanza privata — Ticket to Ride';
+  } else if (ctx.screen === 'setup') {
+    document.title =
+      clientGame(ctx.setup.gameId).id === 'europe'
+        ? 'Nuova partita — Ticket to Ride Europa'
+        : 'Ticket to Ride — USA';
   } else {
-    document.title = 'Ticket to Ride — USA';
+    document.title =
+      clientGame(ctx.home.gameId).id === 'europe'
+        ? 'Ticket to Ride — Europa'
+        : 'Ticket to Ride — USA';
   }
   if (ctx.screen === 'home') startHomeRooms();
   else stopHomeRooms();
@@ -590,7 +606,12 @@ function startLocal(form) {
     colorId: ['red', 'blue', 'green', 'yellow', 'black'][index],
   }));
 
-  const game = createGame({ players, seed: randomSeed() });
+  const game = createGame({
+    gameId: ctx.setup.gameId,
+    variant: 'base',
+    players,
+    seed: randomSeed(),
+  });
   clearHeldView();
   ctx.local = {
     game,
@@ -828,7 +849,7 @@ async function submitCreateRoom(form) {
   ctx.busy = true;
   render();
   try {
-    const result = await createRoom(name);
+    const result = await createRoom(name, ctx.home.gameId, 'base');
     joinResultToSession(result, name);
     ctx.home.inviteRoom = '';
     toast(`Stanza ${result.code} creata. Condividi il codice!`, 'success');
@@ -1414,6 +1435,22 @@ document.addEventListener('click', async (event) => {
     case 'local-setup':
       beginLocalSetup();
       break;
+    case 'pick-game': {
+      const gameId = actionEl.dataset.game === 'europe' ? 'europe' : 'usa';
+      if (ctx.home.gameId === gameId) break;
+      ctx.home.gameId = gameId;
+      playSound('select');
+      render();
+      break;
+    }
+    case 'setup-game': {
+      const gameId = actionEl.dataset.game === 'europe' ? 'europe' : 'usa';
+      if (ctx.setup.gameId === gameId) break;
+      ctx.setup.gameId = gameId;
+      playSound('select');
+      render();
+      break;
+    }
     case 'resume-local':
       resumeLocal();
       break;

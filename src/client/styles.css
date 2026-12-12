@@ -5945,7 +5945,13 @@ a {
   box-shadow: 0 2px 8px -4px rgba(28, 43, 42, 0.4);
 }
 
-/* Selettore tabellone (usato dalla home nelle attività successive). */
+/* Selettore tabellone. */
+.board-picker {
+  display: grid;
+  gap: 8px;
+  margin: 2px 0 14px;
+}
+
 .game-picker {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5957,28 +5963,77 @@ a {
   flex-direction: column;
   gap: 4px;
   padding: 13px 15px;
-  border: 1.5px solid rgba(215, 232, 229, 0.16);
+  border: 1.5px solid rgba(28, 43, 42, 0.16);
   border-radius: 14px;
-  background: rgba(6, 27, 33, 0.5);
-  color: #d9e8e5;
+  background: rgba(255, 255, 255, 0.36);
+  color: var(--ink);
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.game-choice:hover {
+  border-color: #d9b86f;
+  background: #fdf9ee;
 }
 
 .game-choice.is-selected {
-  border-color: var(--gold);
-  background: rgba(226, 179, 74, 0.12);
+  border-color: var(--gold-deep);
+  background: rgba(226, 179, 74, 0.2);
+  box-shadow: inset 0 0 0 1px rgba(176, 125, 28, 0.18);
 }
 
 .game-choice small {
-  color: rgba(215, 232, 229, 0.55);
+  color: var(--ink-3);
   font-size: 9px;
+}
+
+.game-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(226, 179, 74, 0.2);
+  color: #846110;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.35;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.game-badge--dark {
+  background: rgba(226, 179, 74, 0.16);
+  color: var(--gold);
+}
+
+.room-meta small .game-badge {
+  margin-right: 2px;
 }
 
 .expansion-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 5px;
+}
+
+.board-picker .chip {
+  border-color: rgba(28, 43, 42, 0.16);
+  background: rgba(255, 255, 255, 0.36);
+  color: var(--ink-2);
+}
+
+.board-picker .chip .icon {
+  color: var(--gold-deep);
+}
+
+.board-picker .chip-disabled {
+  color: var(--ink-3);
+  opacity: 0.7;
 }
 
 .chip-disabled {
