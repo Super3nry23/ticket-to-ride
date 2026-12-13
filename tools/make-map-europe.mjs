@@ -6,6 +6,9 @@ import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BOARD, project } from './europe-projection.mjs';
+import { EUROPE } from '../src/engine/games/europe.js';
+import { loadProjectedCities } from './europe-cities.mjs';
+import { checkFolds, createTps } from './thin-plate-spline.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = join(HERE, '.cache');
@@ -48,6 +51,33 @@ async function exists(path) {
   }
 }
 
+// La mappa deve seguire le città spostate dal rilassamento e dall'espansione:
+// una thin-plate spline esatta deforma la cartografia in modo che ogni città
+// proiettata finisca sulla propria coordinata di gioco.
+const projectedById = new Map(
+  (await loadProjectedCities()).map((city) => [city.id, city]),
+);
+const controls = EUROPE.cities.map((city) => {
+  const source = projectedById.get(city.id);
+  if (!source) throw new Error(`città senza proiezione: ${city.id}`);
+  return {
+    id: city.id,
+    fromX: source.x * WIDTH,
+    fromY: source.y * HEIGHT,
+    toX: city.x * WIDTH,
+    toY: city.y * HEIGHT,
+  };
+});
+const tps = createTps(controls);
+
+const folds = checkFolds(tps, { width: WIDTH, height: HEIGHT, step: 4 });
+if (folds.negative > 0 || !(folds.minDet > 0)) {
+  throw new Error(
+    `mappa piegata: determinante minimo ${folds.minDet} a ${JSON.stringify(folds.at)}`,
+  );
+}
+console.log('tps', JSON.stringify(folds));
+
 async function loadDataset(name) {
   const cachePath = join(CACHE_DIR, name);
   if (await exists(cachePath)) {
@@ -81,8 +111,7 @@ function toPixels(coordinates) {
   const points = [];
   for (const [lon, lat] of coordinates) {
     const { x, y } = project(lon, lat);
-    const px = x * WIDTH;
-    const py = y * HEIGHT;
+    const { x: px, y: py } = tps.warp(x * WIDTH, y * HEIGHT);
     if (!Number.isFinite(px) || !Number.isFinite(py)) return null;
     const previous = points[points.length - 1];
     if (!previous || previous[0] !== px || previous[1] !== py) points.push([px, py]);
@@ -308,11 +337,21 @@ for (const [name, path] of [
 
 console.log('land', land.length, 'lakes', lakes.length, 'borders', borders.length);
 
+const warpLines = controls
+  .map(
+    ({ id, fromX, fromY, toX, toY }) =>
+      `  { id: ${JSON.stringify(id)}, fromX: ${round1(fromX)}, fromY: ${round1(fromY)}, toX: ${round1(toX)}, toY: ${round1(toY)} },`,
+  )
+  .join('\n');
+
 const module = `// Generato da tools/make-map-europe.mjs dalla cartografia Natural Earth (dominio pubblico).
 // Non modificare a mano: rigenerare con node tools/make-map-europe.mjs.
 export const LAND_PATH = ${JSON.stringify(land)};
 export const LAKES_PATH = ${JSON.stringify(lakes)};
 export const BORDERS_PATH = ${JSON.stringify(borders)};
+export const MAP_WARP = [
+${warpLines}
+];
 `;
 
 await writeFile(OUTPUT, module);

@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { LAND_PATH, LAKES_PATH, BORDERS_PATH } from '../src/client/js/map-art-europe.js';
+import { LAND_PATH, LAKES_PATH, BORDERS_PATH, MAP_WARP } from '../src/client/js/map-art-europe.js';
+import { createTps, checkFolds } from '../tools/thin-plate-spline.mjs';
+import { loadProjectedCities } from '../tools/europe-cities.mjs';
 import { clientGame, CLIENT_GAMES } from '../src/client/js/games.js';
 import { renderBoard } from '../src/client/js/board.js';
 import { EUROPE } from '../src/engine/games/europe.js';
@@ -35,6 +37,45 @@ test('il registro unisce definizioni e arte senza cambiare gli USA', () => {
     },
   });
   assert.equal(clientGame('sconosciuto'), usa);
+});
+
+test('la mappa Europa è deformata esattamente sulle città', async () => {
+  const projected = new Map(
+    (await loadProjectedCities()).map((city) => [city.id, city]),
+  );
+  assert.equal(MAP_WARP.length, 47);
+  assert.equal(new Set(MAP_WARP.map((entry) => entry.id)).size, 47);
+
+  for (const entry of MAP_WARP) {
+    const city = EUROPE.cityById(entry.id);
+    const source = projected.get(entry.id);
+    assert.ok(city, entry.id);
+    assert.ok(source, entry.id);
+    assert.ok(
+      [entry.fromX, entry.fromY, entry.toX, entry.toY].every(Number.isFinite),
+      entry.id,
+    );
+    const toX = city.x * EUROPE.board.width;
+    const toY = city.y * EUROPE.board.height;
+    const fromX = source.x * EUROPE.board.width;
+    const fromY = source.y * EUROPE.board.height;
+    assert.ok(Math.hypot(entry.toX - toX, entry.toY - toY) <= 0.11, entry.id);
+    assert.ok(Math.hypot(entry.fromX - fromX, entry.fromY - fromY) <= 0.11, entry.id);
+  }
+
+  const tps = createTps(MAP_WARP);
+  for (const entry of MAP_WARP) {
+    const point = tps.warp(entry.fromX, entry.fromY);
+    assert.ok(Math.hypot(point.x - entry.toX, point.y - entry.toY) <= 0.11, entry.id);
+  }
+
+  const folds = checkFolds(tps, {
+    width: EUROPE.board.width,
+    height: EUROPE.board.height,
+    step: 4,
+  });
+  assert.equal(folds.negative, 0);
+  assert.ok(folds.minDet > 0);
 });
 
 test('le catene panoramiche Europa usano città esistenti', () => {
