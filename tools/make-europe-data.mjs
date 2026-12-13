@@ -4,18 +4,13 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BOARD, project } from './europe-projection.mjs';
-import { relaxLayout } from './europe-layout.mjs';
+import { BOARD } from './europe-projection.mjs';
+import { applyNudges, expandFromOrigin, relaxLayout } from './europe-layout.mjs';
+import { cityName, loadProjectedCities } from './europe-cities.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(HERE, 'data');
 const OUTPUT = join(HERE, '..', 'src', 'engine', 'games', 'europe-data.js');
-
-const CITY_NAMES = {
-  Warzawa: 'Warszawa',
-  Danzic: 'Danzig',
-  Khobenhaven: 'Kobenhavn',
-};
 
 const COLORS = {
   pink: 'purple',
@@ -25,46 +20,16 @@ const COLORS = {
 
 const ROUTE_TYPES = new Set(['train', 'tunnel', 'ferry']);
 
-function parseCsv(text) {
-  const [header, ...lines] = text.trim().split(/\r?\n/);
-  const columns = header.split(',');
-  return lines.map((line) => {
-    const values = line.split(',');
-    return Object.fromEntries(columns.map((column, index) => [column, values[index]]));
-  });
-}
-
-function cityName(name) {
-  return CITY_NAMES[name] ?? name;
-}
-
 function colorName(color) {
   return COLORS[color] ?? color;
-}
-
-function slug(name) {
-  return name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 }
 
 const round5 = (value) => Number(value.toFixed(5));
 const quote = (value) => `'${String(value).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'`;
 
-const cityRows = parseCsv(await readFile(join(DATA_DIR, 'europe-cities.csv'), 'utf8'));
+const projectedCities = await loadProjectedCities();
 const routeRows = JSON.parse(await readFile(join(DATA_DIR, 'europe-routes.json'), 'utf8'));
 const ticketRows = JSON.parse(await readFile(join(DATA_DIR, 'tickets-1912.json'), 'utf8'));
-
-const projectedCities = cityRows.map((row) => {
-  const name = cityName(row.City);
-  const lon = name === 'Sofia' ? 23.3219 : Number(row.Longitude);
-  const lat = name === 'Sofia' ? 42.6977 : Number(row.Latitude);
-  const { x, y } = project(lon, lat);
-  return { id: slug(name), name, x, y };
-});
 
 const cityIdByName = new Map(projectedCities.map((city) => [city.name, city.id]));
 if (cityIdByName.size !== projectedCities.length) throw new Error('id città duplicati');
@@ -104,9 +69,10 @@ const relaxedCities = relaxLayout(
   normalizedRoutes,
   { width: BOARD.width, height: BOARD.height },
 );
+const settledCities = applyNudges(expandFromOrigin(relaxedCities));
 
 const cities = projectedCities.map((city) => {
-  const point = relaxedCities.get(city.id);
+  const point = settledCities.get(city.id);
   return {
     ...city,
     x: round5(point.x / BOARD.width),

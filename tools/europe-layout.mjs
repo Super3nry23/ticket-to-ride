@@ -108,3 +108,53 @@ export function relaxLayout(points, routes, options = {}) {
 
   return new Map(ids.map((id, i) => [id, { ...position[i] }]));
 }
+
+// Dopo il rilassamento il nord resta troppo stretto: le città vicine a Parigi
+// vengono allontanate radialmente per liberare spazio ai vagoni. Lo
+// spostamento è limitato tra 10 e 18 px per non sganciare le città dalla
+// geografia; Budapest riceve un ultimo aggiustamento per staccarsi da Vienna.
+export const EUROPE_EXPANSION = {
+  origin: 'paris',
+  targets: ['bruxelles', 'amsterdam', 'dieppe', 'essen', 'frankfurt'],
+  factor: 1.12,
+  minShift: 10,
+  maxShift: 18,
+  nudges: { budapest: { dx: 6, dy: -8 } },
+};
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+export function expandFromOrigin(points, options = {}) {
+  const origin = options.origin ?? EUROPE_EXPANSION.origin;
+  const targets = new Set(options.targets ?? EUROPE_EXPANSION.targets);
+  const factor = options.factor ?? EUROPE_EXPANSION.factor;
+  const minShift = options.minShift ?? EUROPE_EXPANSION.minShift;
+  const maxShift = options.maxShift ?? EUROPE_EXPANSION.maxShift;
+  const center = points.get(origin);
+  if (!center) throw new Error(`città di origine sconosciuta: ${origin}`);
+
+  const result = new Map(points);
+  for (const id of targets) {
+    const point = points.get(id);
+    if (!point || id === origin) continue;
+    const dx = point.x - center.x;
+    const dy = point.y - center.y;
+    const distance = Math.hypot(dx, dy) || 1;
+    const shift = clamp(distance * (factor - 1), minShift, maxShift);
+    result.set(id, {
+      x: point.x + (dx / distance) * shift,
+      y: point.y + (dy / distance) * shift,
+    });
+  }
+  return result;
+}
+
+export function applyNudges(points, nudges = EUROPE_EXPANSION.nudges) {
+  const result = new Map(points);
+  for (const [id, nudge] of Object.entries(nudges)) {
+    const point = points.get(id);
+    if (!point) continue;
+    result.set(id, { x: point.x + nudge.dx, y: point.y + nudge.dy });
+  }
+  return result;
+}

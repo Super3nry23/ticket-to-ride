@@ -61,6 +61,33 @@ test('Sofia non è sovrapposta ad Atene e i nomi sono normalizzati', () => {
   assert.ok(EUROPE.cityById('kobenhavn'));
 });
 
+test('le città del nord si allontanano da Parigi di 10–18 px', () => {
+  const width = EUROPE.board.width;
+  const height = EUROPE.board.height;
+  const BEFORE = {
+    bruxelles: { x: 412.4, y: 371.9 },
+    amsterdam: { x: 388.3, y: 312.6 },
+    dieppe: { x: 321.5, y: 413.5 },
+    essen: { x: 505.0, y: 331.9 },
+    frankfurt: { x: 510.4, y: 422.9 },
+    budapest: { x: 776.2, y: 478.1 },
+  };
+  for (const [id, before] of Object.entries(BEFORE)) {
+    const city = EUROPE.cityById(id);
+    const moved = Math.hypot(
+      city.x * width - before.x,
+      (1 - city.y) * height - before.y,
+    );
+    assert.ok(moved >= 9.9 && moved <= 18.1, `${id}: ${moved.toFixed(2)}px`);
+  }
+  const budapest = EUROPE.cityById('budapest');
+  const moved = Math.hypot(
+    budapest.x * width - BEFORE.budapest.x,
+    (1 - budapest.y) * height - BEFORE.budapest.y,
+  );
+  assert.ok(Math.abs(moved - 10) <= 0.1, `budapest: ${moved.toFixed(2)}px`);
+});
+
 test('Europa è registrata dopo gli USA e ne espone i dati', () => {
   assert.equal(DEFAULT_GAME_ID, 'usa');
   assert.equal(GAME_LIST[0].id, 'usa');

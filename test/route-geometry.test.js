@@ -63,6 +63,34 @@ function overlap(a, b) {
   return true;
 }
 
+function segmentSegmentDistance(a, b, c, d) {
+  const orient = (p, q, r) =>
+    (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  if (orient(a, b, c) * orient(a, b, d) < 0 && orient(c, d, a) * orient(c, d, b) < 0) {
+    return 0;
+  }
+  return Math.min(
+    pointSegmentDistance(a, c, d),
+    pointSegmentDistance(b, c, d),
+    pointSegmentDistance(c, a, b),
+    pointSegmentDistance(d, a, b),
+  );
+}
+
+function polygonDistance(a, b) {
+  if (overlap(a, b)) return 0;
+  let best = Infinity;
+  for (let i = 0; i < a.length; i++) {
+    for (let j = 0; j < b.length; j++) {
+      best = Math.min(
+        best,
+        segmentSegmentDistance(a[i], a[(i + 1) % a.length], b[j], b[(j + 1) % b.length]),
+      );
+    }
+  }
+  return best;
+}
+
 test('city points are north-up and inside the board', () => {
   for (const city of CITIES) {
     const point = CITY_POINTS.get(city.id);
@@ -190,6 +218,64 @@ test('le tratte Europa hanno spazio per vagoni pieni', () => {
   // Una tratta da 4 vagoni non può sembrare più corta di una da 2.
   assert.ok(Math.min(...bands.get(4)) > Math.max(...bands.get(2)));
   assert.ok(Math.min(...bands.get(3)) > Math.max(...bands.get(2)));
+});
+
+test('i vagoni Europa di tratte non correlate restano ad almeno 6 px', () => {
+  const geometry = geometryFor(EUROPE);
+  const cars = EUROPE.routes.flatMap((route) =>
+    geometry.ROUTE_GEOMETRY.get(route.id).cars.map((car) => ({
+      route,
+      poly: carPolygon(car),
+    })),
+  );
+  const violations = [];
+  for (let i = 0; i < cars.length; i++) {
+    for (let j = i + 1; j < cars.length; j++) {
+      const a = cars[i];
+      const b = cars[j];
+      if (a.route.id === b.route.id) continue;
+      if (a.route.pairId && a.route.pairId === b.route.pairId) continue;
+      const distance = polygonDistance(a.poly, b.poly);
+      if (distance < 6) {
+        violations.push({
+          a: a.route.id,
+          b: b.route.id,
+          distance: Math.round(distance * 100) / 100,
+        });
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
+test('le bande Europa di tratte non correlate restano ad almeno 14 px', () => {
+  const geometry = geometryFor(EUROPE);
+  const segments = EUROPE.routes.flatMap((route) => {
+    const points = geometry.ROUTE_GEOMETRY.get(route.id).bandPoints;
+    return points.slice(1).map((point, index) => ({
+      route,
+      a: points[index],
+      b: point,
+    }));
+  });
+  const violations = [];
+  for (let i = 0; i < segments.length; i++) {
+    for (let j = i + 1; j < segments.length; j++) {
+      const a = segments[i];
+      const b = segments[j];
+      if (a.route.id === b.route.id) continue;
+      if (a.route.pairId && a.route.pairId === b.route.pairId) continue;
+      const distance = segmentSegmentDistance(a.a, a.b, b.a, b.b);
+      if (distance < 14) {
+        violations.push({
+          a: a.route.id,
+          b: b.route.id,
+          distance: Math.round(distance * 100) / 100,
+        });
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
 });
 
 function fakeLabelRoot(cities) {
