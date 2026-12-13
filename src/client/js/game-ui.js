@@ -757,7 +757,8 @@ function resultsModal(ctx, vc) {
   const results = view?.results;
   if (!results) return '';
   const def = defOf(view);
-  const usesStations = def.rules.tieBreak === 'europe';
+  const usesStations = Boolean(def.rules.stations);
+  const europeTieBreak = def.rules.tieBreak === 'europe';
   const networkFor = (playerId) => {
     const network = new Map();
     for (const route of def.routes) {
@@ -790,7 +791,7 @@ function resultsModal(ctx, vc) {
     (a, b) =>
       b.finalScore - a.finalScore ||
       b.completedCount - a.completedCount ||
-      (usesStations ? a.stationsUsed - b.stationsUsed : 0) ||
+      (europeTieBreak ? a.stationsUsed - b.stationsUsed : 0) ||
       b.longestPath - a.longestPath,
   );
   const winnerNames = results.winners.map((id) => sorted.find((p) => p.id === id)?.name).filter(Boolean);

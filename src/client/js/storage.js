@@ -49,7 +49,7 @@ export function normalizeGame(game) {
     stationCities: game.stationCities ?? {},
     pendingTunnel: game.pendingTunnel ?? null,
     longTicketDeck: game.longTicketDeck ?? [],
-    options: game.options ?? { ...def.rules },
+    options: { ...def.rules, ...(game.options ?? {}) },
   };
 }
 

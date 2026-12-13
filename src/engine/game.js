@@ -392,7 +392,9 @@ function handleKeepTickets(state, playerId, action) {
   addLog(state, {
     type: 'tickets-keep',
     playerId: player.id,
-    text: `${player.name} tiene ${kept.length} biglietti e rimette gli altri in fondo al mazzo.`,
+    text: `${player.name} tiene ${kept.length} biglietti e rimette gli altri ${
+      state.options.ticketDiscard === 'deck' ? 'in fondo al mazzo' : 'nella scatola'
+    }.`,
   });
   state.pendingTickets = [];
   state.pendingTicketPlayer = null;
@@ -562,7 +564,7 @@ function handleBuildStation(state, playerId, action) {
     throw new GameError('Questa città ha già una stazione.', 'station_taken');
   }
 
-  const cost = state.options.stationCosts[3 - player.stationsLeft];
+  const cost = state.options.stationCosts[def.rules.stationsPerPlayer - player.stationsLeft];
   const remainingHand = validateStationPayment(player, cost, action.cards);
   player.hand = remainingHand;
   state.trainDiscard.push(...action.cards);

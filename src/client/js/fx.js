@@ -267,7 +267,7 @@ function colorName(card) {
   return CARD_FEMININE[card] ?? COLOR_NAMES[card]?.toLowerCase() ?? card;
 }
 
-export function cueMessages(cues, names = {}, { veiled = false } = {}) {
+export function cueMessages(cues, names = {}, { veiled = false, cityName = cityLabel } = {}) {
   const messages = [];
   for (const cue of cues) {
     if (cue.type === 'draw-deck') {
@@ -290,7 +290,7 @@ export function cueMessages(cues, names = {}, { veiled = false } = {}) {
       messages.push(who ? `${who} occupa una tratta` : 'Occupi una tratta');
     } else if (cue.type === 'ticket-complete' && !veiled) {
       messages.push(
-        `Destinazione completata: ${cityLabel(cue.from)} → ${cityLabel(cue.to)} · +${cue.points} pt`,
+        `Destinazione completata: ${cityName(cue.from)} → ${cityName(cue.to)} · +${cue.points} pt`,
       );
     } else if (cue.type === 'tickets-open') {
       messages.push('Scegli i biglietti da tenere');
@@ -319,7 +319,7 @@ function cardTarget(root, card, fallback) {
 
 export function playCues(cues, anchors, options = {}) {
   if (!Array.isArray(cues) || cues.length === 0) return;
-  const { root, names = {}, reducedMotion = false, veiled = false } = options;
+  const { root, names = {}, reducedMotion = false, veiled = false, cityName } = options;
   const sound = soundForCues(cues);
   if (sound) playSound(sound);
   const hand = anchors?.hand ?? anchors?.deck ?? null;
@@ -356,5 +356,5 @@ export function playCues(cues, anchors, options = {}) {
       pulseTickets(root);
     }
   }
-  for (const text of cueMessages(cues, names, { veiled })) say(text);
+  for (const text of cueMessages(cues, names, { veiled, cityName })) say(text);
 }

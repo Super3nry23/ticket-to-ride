@@ -489,6 +489,7 @@ function render() {
       playCues(cues, anchors, {
         root: app,
         names,
+        cityName: (id) => clientGame(vc.view.game).cityById(id)?.name ?? id,
         reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
         veiled: Boolean(vc.hidden),
       });

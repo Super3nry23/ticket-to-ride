@@ -52,7 +52,8 @@ export function ticketStatus(
 }
 
 export function computeResults(state, def = gameForState(state)) {
-  const usesStations = def.rules?.tieBreak === 'europe';
+  const usesStations = Boolean(def.rules?.stations);
+  const europeTieBreak = def.rules?.tieBreak === 'europe';
   const ownedByPlayer = new Map();
   for (const route of def.routes) {
     const owner = state.routes[route.id];
@@ -112,12 +113,12 @@ export function computeResults(state, def = gameForState(state)) {
     const bestCompleted = Math.max(...winners.map((p) => p.completedCount));
     winners = winners.filter((p) => p.completedCount === bestCompleted);
   }
-  if (usesStations && winners.length > 1) {
+  if (europeTieBreak && winners.length > 1) {
     const fewestStations = Math.min(...winners.map((p) => p.stationsUsed));
     winners = winners.filter((p) => p.stationsUsed === fewestStations);
   }
   if (winners.length > 1) {
-    if (usesStations) {
+    if (europeTieBreak) {
       const express = winners.filter((p) => maxLongest > 0 && p.longestPath === maxLongest);
       if (express.length > 0) winners = express;
     } else {

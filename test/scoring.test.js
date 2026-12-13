@@ -188,6 +188,22 @@ test('il percorso più lungo ignora le tratte prese in prestito', () => {
   assert.equal(p1.longestPath, 2);
 });
 
+test('le stazioni contano anche quando il tie-break non è Europa', () => {
+  const def = { ...EUROPE, rules: { ...EUROPE.rules, tieBreak: 'usa' } };
+  const state = europeState(
+    [europePlayer('p1', 2, [ticket('paris', 'dieppe', 10)], ['paris'], 2), europePlayer('p2', 0)],
+    { e015: 'p2' },
+    { paris: 'p1' },
+  );
+
+  const results = computeResults(state, def);
+
+  assert.equal(results.players[0].stationsUsed, 1);
+  assert.equal(results.players[0].stationsUnused, 2);
+  assert.equal(results.players[0].stationBonus, 8);
+  assert.equal(results.players[0].finalScore, 20);
+});
+
 test('in Europa a parità di punti vince chi ha completato più biglietti', () => {
   const state = europeState(
     [

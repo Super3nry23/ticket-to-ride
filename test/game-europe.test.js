@@ -301,6 +301,19 @@ test('mentre una galleria è in sospeso le altre azioni sono rifiutate', () => {
   assert.notEqual(state.pendingTunnel, null);
 });
 
+test('in Europa i biglietti scartati finiscono nella scatola', () => {
+  const state = newEuropeGame();
+  setActor(state, 'p1');
+
+  applyAction(state, 'p1', { type: 'DRAW_TICKETS' });
+  const drawn = state.pendingTickets;
+  applyAction(state, 'p1', { type: 'KEEP_TICKETS', ticketIds: [drawn[0].id] });
+
+  const entry = state.log.findLast((item) => item.type === 'tickets-keep');
+  assert.match(entry.text, /nella scatola/);
+  assert.doesNotMatch(entry.text, /mazzo/);
+});
+
 test('la stazione costa 1, 2 e 3 carte e chiude il turno', () => {
   const state = newEuropeGame();
   const p1 = state.players[0];

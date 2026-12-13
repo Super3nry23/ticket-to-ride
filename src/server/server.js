@@ -119,7 +119,7 @@ function roomVariantId(room) {
 }
 
 function gameSummary(room) {
-  const game = gameById(roomGameId(room));
+  const game = gameById(roomGameId(room)) ?? gameById(DEFAULT_GAME_ID);
   const variantId = roomVariantId(room);
   return {
     gameId: game.id,

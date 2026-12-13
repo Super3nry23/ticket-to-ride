@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cueMessages } from '../src/client/js/fx.js';
+import { clientGame } from '../src/client/js/games.js';
 
 test('banner text speaks in first person for the actor', () => {
   const cues = [{ type: 'draw-deck', playerId: 'p1', count: 1, actorIsYou: true }];
@@ -22,6 +23,15 @@ test('banner text names the actor when the privacy veil is up', () => {
     cueMessages(cues, { p1: 'Enrico' }, { veiled: true }),
     ['Enrico pesca una carta coperta'],
   );
+});
+
+test('il banner usa i nomi delle città del tabellone attivo', () => {
+  const cues = [{ type: 'ticket-complete', from: 'paris', to: 'dieppe', points: 10 }];
+  const cityName = (id) => clientGame('europe').cityById(id)?.name ?? id;
+  const [message] = cueMessages(cues, {}, { cityName });
+
+  assert.match(message, /Paris/);
+  assert.match(message, /Dieppe/);
 });
 
 test('claims and turns are announced with names', () => {
