@@ -16,6 +16,7 @@ const PATHS = {
     '<path d="M10 13a5 5 0 0 0 7.1 0l2-2a5 5 0 0 0-7.1-7.1l-1 1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20.1l1-1"/>',
   arrowLeft: '<path d="M19 12H5m6-6-6 6 6 6"/>',
   arrowRight: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+  chevronDown: '<path d="m6 9 6 6 6-6"/>',
   close: '<path d="m6 6 12 12M18 6 6 18"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   minus: '<path d="M5 12h14"/>',

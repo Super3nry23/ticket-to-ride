@@ -230,6 +230,7 @@ function gamebar(view, vc, ctx) {
         ? `<span class="status-chip status-chip--final">${icon('clock', 14)} Ultimo giro · ${view.finalTurnsRemaining}</span>`
         : ''}
     </div>
+    ${travelLog(view, ctx)}
     <div class="gamebar-actions">
       ${view.phase === 'game-over' ? `<button class="btn btn--small btn--gold" data-action="show-results">${icon('trophy', 15)} Risultati</button>` : ''}
       ${soundToggle()}
@@ -267,25 +268,36 @@ function playersPanel(view, vc) {
       const isWinner = view.results?.winners?.includes(player.id);
       const mine = vc.youId === player.id;
       const shownScore = result ? result.finalScore : player.score;
+      const trainPct = Math.max(
+        0,
+        Math.min(100, (player.trains / def.rules.trainsPerPlayer) * 100),
+      );
       return `<div class="player-row ${active ? 'is-active' : ''} ${isWinner ? 'is-winner' : ''}" data-fx="player-${player.id}" style="--pc:${playerColor(player)}">
-        <span class="player-dot" title="${esc(playerColorName(player))}">${icon('train', 15)}</span>
+        <span class="player-avatar" title="${esc(playerColorName(player))}">${icon('train', 16)}</span>
         <div class="player-meta">
-          <div class="player-name">${esc(player.name)} ${mine ? '<span class="you-badge">tu</span>' : ''} ${isWinner ? icon('crown', 15, 'crown-icon') : ''}</div>
+          <div class="player-name">
+            <span class="player-name-text">${esc(player.name)}</span>
+            ${mine ? '<span class="you-badge">tu</span>' : ''}
+            ${active ? '<span class="turn-badge">Turno</span>' : ''}
+            ${isWinner ? `<span class="player-crown">${icon('crown', 14, 'crown-icon')}</span>` : ''}
+          </div>
           <div class="player-stats">
             ${playerStat('train', player.trains, `${player.trains} ${plural(player.trains, 'vagone rimasto', 'vagoni rimasti')}`, 'trains')}
             ${playerStat('cards', player.handCount, `${player.handCount} ${plural(player.handCount, 'carta in mano', 'carte in mano')}`, 'cards')}
             ${playerStat('ticket', player.ticketCount, `${player.ticketCount} ${plural(player.ticketCount, 'biglietto destinazione', 'biglietti destinazione')}`, 'tickets')}
             ${def.rules.stations ? playerStat('home', player.stationsLeft, `${player.stationsLeft} ${plural(player.stationsLeft, 'stazione disponibile', 'stazioni disponibili')}`, 'stations') : ''}
           </div>
-          <span class="train-meter" aria-hidden="true"><i style="width:${Math.max(0, Math.min(100, (player.trains / def.rules.trainsPerPlayer) * 100))}%"></i></span>
         </div>
-        <div class="player-score" data-fx="score-${player.id}">${shownScore}</div>
+        <div class="player-score-box">
+          <div class="player-score" data-fx="score-${player.id}">${shownScore}</div>
+          <span class="train-meter" title="${player.trains} ${plural(player.trains, 'vagone', 'vagoni')} su ${def.rules.trainsPerPlayer}" aria-hidden="true"><i style="width:${trainPct}%"></i></span>
+        </div>
       </div>`;
     })
     .join('');
 
   return `<section class="rail-panel players-panel">
-    <header class="rail-head"><h2>Giocatori</h2><span>${view.players.length} in viaggio</span></header>
+    <header class="rail-head"><h2>${icon('users', 14)} Giocatori</h2><span>${view.players.length} in viaggio</span></header>
     <div class="player-list">${rows}</div>
   </section>`;
 }
@@ -300,33 +312,59 @@ function logIcon(type) {
   return 'route';
 }
 
+function ticketArc() {
+  return `<svg class="ticket-chip-arc" viewBox="0 0 26 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true"><path d="M2 9.5Q13 1.2 24 9.5"/><circle cx="2" cy="9.5" r="1.4" fill="currentColor"/><circle cx="24" cy="9.5" r="1.4" fill="currentColor"/></svg>`;
+}
+
+function ticketRow(ctx, view, ticket, index) {
+  const active = (ctx.ticketViewIds ?? []).includes(ticket.id);
+  const complete = Boolean(ticket.completed);
+  const color = TICKET_COLORS[index % TICKET_COLORS.length];
+  const meta = complete ? 'Completato' : active ? 'In mappa' : 'Tocca per vedere';
+  return `<button type="button" class="ticket-chip ${active ? 'is-active' : ''} ${complete ? 'is-complete' : ''}" data-action="ticket-view" data-ticket-id="${ticket.id}" aria-pressed="${active}" title="${active ? 'Nascondi dalla mappa' : 'Mostra sulla mappa'}${complete ? ' · Destinazione completata' : ''}" style="--tc:${color}">
+    <span class="ticket-chip-main">
+      <span class="ticket-chip-cities"><span>${esc(cityName(view, ticket.from))}</span>${ticketArc()}<span>${esc(cityName(view, ticket.to))}</span></span>
+      <span class="ticket-chip-meta">${esc(meta)}${ticket.long ? ' · Lungo' : ''}</span>
+    </span>
+    <span class="ticket-chip-side">
+      ${complete ? `<span class="ticket-chip-done" title="Destinazione completata" aria-label="Destinazione completata">${icon('check', 10)} fatta</span>` : ''}
+      <span class="ticket-chip-pts">${ticket.points}<small>pt</small></span>
+    </span>
+  </button>`;
+}
+
 function ticketsViewer(ctx, vc) {
   const { view } = vc;
   const tickets = view.you?.tickets ?? [];
   if (!tickets.length) return '';
-  const chips = tickets
-    .map((ticket, index) => {
-      const active = (ctx.ticketViewIds ?? []).includes(ticket.id);
-      const complete = Boolean(ticket.completed);
-      const color = TICKET_COLORS[index % TICKET_COLORS.length];
-      return `<button type="button" class="ticket-chip ${active ? 'is-active' : ''} ${complete ? 'is-complete' : ''}" data-action="ticket-view" data-ticket-id="${ticket.id}" aria-pressed="${active}" title="${active ? 'Nascondi dalla mappa' : 'Mostra sulla mappa'}${complete ? ' · Destinazione completata' : ''}" style="--tc:${color}">
-        <span class="ticket-chip-cities">${esc(cityName(view, ticket.from))} ${icon('arrowRight', 13)} ${esc(cityName(view, ticket.to))}</span>
-        <span class="ticket-chip-side">
-          <span class="ticket-chip-pts">${ticket.points} pt</span>
-          ${complete ? `<span class="ticket-chip-done" title="Destinazione completata" aria-label="Destinazione completata">${icon('check', 11)} fatta</span>` : ''}
-        </span>
-      </button>`;
-    })
-    .join('');
+  const indexed = tickets.map((ticket, index) => ({ ticket, index }));
+  const incomplete = indexed.filter(({ ticket }) => !ticket.completed);
+  const completed = indexed.filter(({ ticket }) => ticket.completed);
+  const total = tickets.reduce((sum, ticket) => sum + ticket.points, 0);
+  const group = (label, items, done) =>
+    items.length
+      ? `<div class="tgroup ${done ? 'tgroup--done' : ''}" data-tgroup="${done ? 'done' : 'todo'}">
+          <div class="tgroup-head"><span>${label}</span><b>${items.length}</b></div>
+          ${items.map(({ ticket, index }) => ticketRow(ctx, view, ticket, index)).join('')}
+        </div>`
+      : '';
+  const doneLabel = completed.length
+    ? ` · ${completed.length} ${plural(completed.length, 'fatto', 'fatti')}`
+    : '';
   return `<section class="rail-panel tickets-panel" aria-label="I tuoi biglietti">
-    <header class="rail-head"><h2>${icon('ticket', 15)} I tuoi biglietti</h2><span>${tickets.length}</span></header>
-    <div class="tickets-list">${chips}</div>
+    <header class="rail-head"><h2>${icon('ticket', 14)} I tuoi biglietti</h2><span class="tickets-summary" title="${tickets.length} ${plural(tickets.length, 'destinazione', 'destinazioni')} · ${total} punti in gioco">${incomplete.length} da fare${doneLabel} · ${total} pt</span></header>
+    <div class="tgroups">
+      ${group('Da completare', incomplete, false)}
+      ${group('Completati', completed, true)}
+    </div>
     ${(ctx.ticketViewIds ?? []).length ? '' : '<p class="tickets-hint">Tocca un biglietto per vederlo sulla mappa.</p>'}
   </section>`;
 }
 
-function logPanel(view) {
+function travelLog(view, ctx) {
   const entries = view.log.slice(-60).reverse();
+  const latest = entries[0];
+  const open = Boolean(ctx?.logOpen);
   const items = entries
     .map((entry) => {
       const player = entry.playerId ? playerOf(view, entry.playerId) : null;
@@ -336,10 +374,18 @@ function logPanel(view) {
       </li>`;
     })
     .join('');
-  return `<section class="rail-panel log-panel">
-    <header class="rail-head"><h2>Diario di viaggio</h2><span>in diretta</span></header>
-    <ol class="log-list" aria-label="Cronaca della partita">${items || '<li class="log-empty">Il viaggio comincia…</li>'}</ol>
-  </section>`;
+  return `<div class="log-wrap">
+    <button type="button" class="log-trigger ${open ? 'is-open' : ''}" data-action="toggle-log" aria-expanded="${open}" aria-controls="travel-log" title="Diario di viaggio">
+      ${icon('book', 15)}
+      <span class="log-trigger-label">Diario</span>
+      ${latest ? `<em>Ultima:</em><span class="log-trigger-last">${esc(latest.text)}</span>` : '<span class="log-trigger-last">Nessuna mossa</span>'}
+      ${icon('chevronDown', 13, 'log-trigger-chevron')}
+    </button>
+    <div class="log-dropdown" id="travel-log" ${open ? '' : 'hidden'}>
+      <header class="log-dropdown-head"><b>Diario di viaggio</b><span>Ultime ${entries.length} mosse</span></header>
+      <ol class="log-list" aria-label="Cronaca della partita">${items || '<li class="log-empty">Il viaggio comincia…</li>'}</ol>
+    </div>
+  </div>`;
 }
 
 function faceUpCards(view, vc) {
@@ -642,7 +688,6 @@ export function renderGame(vc, ctx) {
       <aside class="rail">
         ${playersPanel(view, vc)}
         ${ticketsViewer(ctx, vc)}
-        ${logPanel(view)}
       </aside>
     </main>
     ${renderTray(vc, ctx)}

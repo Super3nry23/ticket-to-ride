@@ -46,6 +46,7 @@ const ctx = {
   ticketViewIds: [],
   ticketChoice: null,
   autoTicket: false,
+  logOpen: false,
   home: {
     tab: inviteCode ? 'join' : 'create',
     joinCode: inviteCode,
@@ -437,6 +438,7 @@ function render() {
     ctx.autoTicket = false;
     ctx.trayPay = null;
     ctx.stationMode = false;
+    ctx.logOpen = false;
     motionBaseline = null;
     if (ctx.resultsTimer) {
       clearTimeout(ctx.resultsTimer);
@@ -1418,6 +1420,10 @@ document.addEventListener('click', async (event) => {
   const actionEl = event.target.closest('[data-action], [data-route-id], [data-city-id]');
   if (!actionEl) {
     if (!event.target.closest('details.menu')) closeMenus();
+    if (ctx.logOpen && !event.target.closest('.log-wrap')) {
+      ctx.logOpen = false;
+      render();
+    }
     return;
   }
 
@@ -1450,6 +1456,11 @@ document.addEventListener('click', async (event) => {
       break;
     case 'open-rules':
       openRules();
+      break;
+    case 'toggle-log':
+      ctx.logOpen = !ctx.logOpen;
+      playSound('select');
+      render();
       break;
     case 'rules-tab': {
       const tab = actionEl.dataset.tab === 'europe' ? 'europe' : 'usa';
@@ -1783,6 +1794,10 @@ document.addEventListener('keydown', (event) => {
       render();
     } else if (ctx.stationMode) {
       ctx.stationMode = false;
+      playSound('select');
+      render();
+    } else if (ctx.logOpen) {
+      ctx.logOpen = false;
       playSound('select');
       render();
     } else {

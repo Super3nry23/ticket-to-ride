@@ -214,6 +214,84 @@ for (const [kind, word] of [
   else if (!chip.title.toLowerCase().includes(word)) failures.push(`${kind} stat has a vague tooltip: ${chip.title}`);
 }
 
+// ---------------- Barra laterale: schede giocatore, biglietti, diario in navbar ----------------
+const sidebar = await page.evaluate(() => {
+  const players = [...document.querySelectorAll('.players-panel .player-row')];
+  const groups = [...document.querySelectorAll('.tickets-panel .tgroup')].map((group) => ({
+    label: group.querySelector('.tgroup-head span')?.textContent.trim() ?? '',
+    count: group.querySelector('.tgroup-head b')?.textContent.trim() ?? '',
+    rows: group.querySelectorAll('.ticket-chip').length,
+  }));
+  const trigger = document.querySelector('.log-trigger');
+  return {
+    playerCards: players.length,
+    avatars: document.querySelectorAll('.players-panel .player-avatar').length,
+    turnBadges: document.querySelectorAll('.players-panel .turn-badge').length,
+    youBadges: document.querySelectorAll('.players-panel .you-badge').length,
+    scores: document.querySelectorAll('.players-panel .player-score').length,
+    meters: document.querySelectorAll('.players-panel .train-meter').length,
+    ticketRows: document.querySelectorAll('.tickets-panel .ticket-chip').length,
+    arcs: document.querySelectorAll('.tickets-panel .ticket-chip-arc').length,
+    groups,
+    summary: document.querySelector('.tickets-summary')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+    triggerText: trigger?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+    triggerExpanded: trigger?.getAttribute('aria-expanded') ?? null,
+    dropdownPresent: Boolean(document.querySelector('.log-dropdown')),
+    dropdownHidden: document.querySelector('.log-dropdown')?.hidden ?? null,
+    railLogPanel: Boolean(document.querySelector('.rail .log-panel')),
+  };
+});
+report.steps.push({ step: 'sidebar', ...sidebar });
+if (sidebar.playerCards !== 2) failures.push(`sidebar player cards: ${sidebar.playerCards}`);
+if (sidebar.avatars !== 2) failures.push(`sidebar player avatars: ${sidebar.avatars}`);
+if (sidebar.turnBadges < 1) failures.push('sidebar has no turn badge');
+if (sidebar.scores !== 2 || sidebar.meters !== 2) {
+  failures.push(`sidebar score/meter missing: ${JSON.stringify(sidebar)}`);
+}
+if (sidebar.ticketRows < 2) failures.push(`sidebar ticket rows: ${sidebar.ticketRows}`);
+if (sidebar.arcs !== sidebar.ticketRows) failures.push(`sidebar ticket arcs: ${sidebar.arcs}/${sidebar.ticketRows}`);
+if (sidebar.groups.length < 1) failures.push('sidebar tickets are not grouped');
+if (!sidebar.groups.some((group) => /da completare/i.test(group.label))) {
+  failures.push(`sidebar missing incomplete group: ${JSON.stringify(sidebar.groups)}`);
+}
+if (!/da fare/i.test(sidebar.summary)) failures.push(`sidebar ticket summary: ${sidebar.summary}`);
+if (!sidebar.triggerText.includes('Diario')) failures.push(`sidebar log trigger: ${sidebar.triggerText}`);
+if (!sidebar.dropdownPresent || sidebar.dropdownHidden !== true) {
+  failures.push(`log dropdown should start closed: ${JSON.stringify(sidebar)}`);
+}
+if (sidebar.railLogPanel) failures.push('travel log still takes a rail panel');
+
+await page.click('.log-trigger');
+await wait(200);
+const logOpen = await page.evaluate(() => {
+  const bar = document.querySelector('.gamebar')?.getBoundingClientRect();
+  const dropdown = document.querySelector('.log-dropdown')?.getBoundingClientRect();
+  const trigger = document.querySelector('.log-trigger');
+  return {
+    open: document.querySelector('.log-dropdown')?.hidden === false,
+    expanded: trigger?.getAttribute('aria-expanded') ?? null,
+    items: document.querySelectorAll('.log-dropdown .log-item').length,
+    withinBar:
+      Boolean(bar && dropdown) &&
+      dropdown.top >= bar.bottom - 1 &&
+      dropdown.left >= 0 &&
+      dropdown.right <= window.innerWidth,
+  };
+});
+report.steps.push({ step: 'log-dropdown', ...logOpen });
+if (!logOpen.open || logOpen.expanded !== 'true') failures.push(`log dropdown did not open: ${JSON.stringify(logOpen)}`);
+if (logOpen.items < 1) failures.push('log dropdown is empty');
+if (!logOpen.withinBar) failures.push(`log dropdown is not anchored under the navbar: ${JSON.stringify(logOpen)}`);
+await page.screenshot({ path: '/tmp/opencode/ttr-sidebar-open.png' });
+await page.click('.log-trigger');
+await wait(200);
+const logClosed = await page.evaluate(() => ({
+  open: document.querySelector('.log-dropdown')?.hidden === false,
+  expanded: document.querySelector('.log-trigger')?.getAttribute('aria-expanded') ?? null,
+}));
+report.steps.push({ step: 'log-dropdown-closed', ...logClosed });
+if (logClosed.open || logClosed.expanded !== 'false') failures.push(`log dropdown did not close: ${JSON.stringify(logClosed)}`);
+
 for (const step of report.steps.filter((item) => item.step === 'tickets-p1' || item.step === 'tickets-p2')) {
   if (!step) failures.push('ticketStep skipped');
   else {
@@ -460,8 +538,9 @@ if (resultsFocus !== 'new-local') failures.push(`results focus: ${resultsFocus}`
 await page.screenshot({ path: '/tmp/opencode/ttr-results.png' });
 
 // ---------------- Colonna destra a misura fissa ----------------
-// Con un diario lunghissimo il pannello biglietti non deve collassare:
-// il diario scorre al proprio interno e le due altezze restano invariate.
+// Il diario non occupa più la colonna: vive nella navbar. Con un diario
+// lunghissimo la tendina scorre al proprio interno e il pannello biglietti
+// mantiene la sua altezza.
 async function loadRailGame(entries) {
   await page.evaluate(async (entries) => {
     localStorage.clear();
@@ -502,28 +581,63 @@ async function loadRailGame(entries) {
       const box = document.querySelector(selector)?.getBoundingClientRect();
       return box ? { top: box.top, bottom: box.bottom, height: box.height } : null;
     };
+    const players = rect('.players-panel');
+    const tickets = rect('.tickets-panel');
+    return {
+      players,
+      tickets,
+      trigger: rect('.log-trigger'),
+      noOverlap: Boolean(players && tickets && tickets.top >= players.bottom - 1),
+    };
+  });
+}
+
+async function readLogDropdown() {
+  await page.click('.log-trigger');
+  await wait(200);
+  return page.evaluate(() => {
+    const bar = document.querySelector('.gamebar')?.getBoundingClientRect();
+    const dropdown = document.querySelector('.log-dropdown')?.getBoundingClientRect();
     const list = document.querySelector('.log-list');
     return {
-      tickets: rect('.tickets-panel'),
-      log: rect('.log-panel'),
-      logScrolls: Boolean(list && list.scrollHeight > list.clientHeight + 1),
+      open: document.querySelector('.log-dropdown')?.hidden === false,
+      withinBar:
+        Boolean(bar && dropdown) &&
+        dropdown.top >= bar.bottom - 1 &&
+        dropdown.left >= 0 &&
+        dropdown.right <= window.innerWidth,
+      scrolls: Boolean(list && list.scrollHeight > list.clientHeight + 1),
+      items: document.querySelectorAll('.log-dropdown .log-item').length,
     };
   });
 }
 
 const railShort = await loadRailGame(2);
+const logShort = await readLogDropdown();
 const railLong = await loadRailGame(80);
-report.steps.push({ step: 'rail-fixed', short: railShort, long: railLong });
+const logLong = await readLogDropdown();
+report.steps.push({ step: 'rail-fixed', short: railShort, long: railLong, logShort, logLong });
 if (!railShort.tickets || railShort.tickets.height < 140) {
   failures.push(`rail tickets too short: ${JSON.stringify(railShort.tickets)}`);
 }
 if (Math.abs(railShort.tickets.height - railLong.tickets.height) > 2) {
   failures.push(`rail tickets change size: ${railShort.tickets.height} -> ${railLong.tickets.height}`);
 }
-if (Math.abs(railShort.log.height - railLong.log.height) > 2) {
-  failures.push(`rail log expands: ${railShort.log.height} -> ${railLong.log.height}`);
+if (!railShort.players || railShort.players.height < 60) {
+  failures.push(`rail players too short: ${JSON.stringify(railShort.players)}`);
 }
-if (!railLong.logScrolls) failures.push('rail log does not scroll internally');
+if (!railShort.trigger) failures.push('rail test: log trigger missing from the navbar');
+if (!railShort.noOverlap || !railLong.noOverlap) {
+  failures.push(`rail panels overlap: ${JSON.stringify({ short: railShort, long: railLong })}`);
+}
+if (!logShort.open || !logLong.open) failures.push('log dropdown does not open after resuming');
+if (!logShort.withinBar || !logLong.withinBar) {
+  failures.push(`log dropdown escapes the navbar: ${JSON.stringify({ logShort, logLong })}`);
+}
+if (!logLong.scrolls) failures.push('log dropdown does not scroll internally');
+if (logLong.items < logShort.items) {
+  failures.push(`log dropdown lost entries: ${logShort.items} -> ${logLong.items}`);
+}
 
 // ---------------- Hot-seat: celebrazione al momento della tratta ----------------
 await page.evaluate(async () => {
