@@ -180,6 +180,33 @@ test('la banda di ogni tratta segue il percorso dei vagoni', () => {
   assert.deepEqual(violations, []);
 });
 
+test('la banda di ogni tratta ha una lunghezza cliccabile', () => {
+  const violations = [];
+  for (const def of [USA, EUROPE]) {
+    const geometry = geometryFor(def);
+    for (const route of def.routes) {
+      const points = geometry.ROUTE_GEOMETRY.get(route.id).bandPoints;
+      // La pista trasparente riceve i clic tramite stroke: se inizio e fine
+      // coincidono il tracciato ha lunghezza zero e la tratta non è cliccabile.
+      let span = 0;
+      for (let index = 1; index < points.length; index++) {
+        span += Math.hypot(
+          points[index].x - points[index - 1].x,
+          points[index].y - points[index - 1].y,
+        );
+      }
+      if (span < 1) {
+        violations.push({
+          game: def.id,
+          route: route.id,
+          span: Math.round(span * 100) / 100,
+        });
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
 test('nessuna tratta attraversa il nodo di una città estranea', () => {
   const geometry = geometryFor(EUROPE);
   const clearance = CITY_R + BAND_H / 2;

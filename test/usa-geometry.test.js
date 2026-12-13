@@ -4,7 +4,10 @@ import { createHash } from 'node:crypto';
 import { USA } from '../src/engine/games/usa.js';
 import { geometryFor } from '../src/client/js/route-geometry.js';
 
-const EXPECTED = '5c1d75c0e38ad1f10270a626b52b6038f9b6bf88efaae6a10bbe398e232542c8';
+// Hash di regressione: fissa la geometria USA. L'unico cambiamento voluto è
+// nelle bande delle tratte da 1 vagone, prima degeneri in un punto (e quindi
+// non cliccabili). Tutte le altre tratte restano identiche.
+const EXPECTED = 'a44292d48b1fa05223e578d10d5876348ff970f6a974ff1b4465f373075b0e43';
 
 const round3 = (value) => Math.round(value * 1000) / 1000;
 const num = (value) => round3(value).toFixed(3);

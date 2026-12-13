@@ -178,6 +178,38 @@ report.steps.push({
 });
 if (report.steps.at(-1).oscillators < 1) failures.push('ticket confirmation did not trigger a sound');
 
+// Pescare biglietti è un'azione che consuma il turno: deve chiedere conferma.
+const drawState = () =>
+  page.evaluate(() => ({
+    actor: document.querySelector('.turn-copy h2')?.textContent.trim() ?? null,
+    deck: document.querySelector('.tray-sub')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+    pending: Boolean(document.querySelector('[data-action="ticket-confirm"]')),
+  }));
+const drawBefore = await drawState();
+await page.click('[data-action="draw-tickets"]');
+await wait(250);
+const drawConfirm = await page.evaluate(() => ({
+  modal: Boolean(document.querySelector('#modal-root .modal')),
+  title: document.querySelector('#modal-root #modal-title')?.textContent.replace(/\s+/g, ' ').trim() ?? '',
+  cancel: Boolean(document.querySelector('#modal-root [data-action="close-modal"]')),
+  confirm: Boolean(document.querySelector('#modal-root [data-action="confirm-draw-tickets"]')),
+  pending: Boolean(document.querySelector('[data-action="ticket-confirm"]')),
+}));
+report.steps.push({ step: 'draw-tickets-confirm', startup: drawBefore, confirm: drawConfirm });
+if (!drawConfirm.modal || !drawConfirm.cancel || !drawConfirm.confirm) {
+  failures.push(`draw-tickets did not ask for confirmation: ${JSON.stringify(drawConfirm)}`);
+}
+if (drawConfirm.pending) failures.push('draw-tickets skipped the confirmation step');
+if (drawConfirm.cancel) {
+  await page.click('#modal-root .sheet-foot [data-action="close-modal"]');
+  await wait(250);
+}
+const drawAfterCancel = await drawState();
+report.steps.push({ step: 'draw-tickets-cancel', state: drawAfterCancel });
+if (drawAfterCancel.pending) failures.push('cancelling the confirmation still drew tickets');
+if (drawAfterCancel.actor !== drawBefore.actor) failures.push('cancelling the confirmation changed the turn');
+if (drawAfterCancel.deck !== drawBefore.deck) failures.push('cancelling the confirmation changed the ticket deck');
+
 await page.click('.menu summary');
 await wait(150);
 const gameVolume = await page.evaluate(() => ({

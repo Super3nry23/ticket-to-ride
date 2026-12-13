@@ -273,8 +273,18 @@ export function createGeometry(def) {
       cars.push({ ...car, width: carWidth, height: BAND_H });
     }
 
-    const bandStart = cars[0].t;
-    const bandEnd = cars[cars.length - 1].t;
+    // Con un solo vagone inizio e fine della banda coinciderebbero con il
+    // centro dell'unico vagone: il tracciato avrebbe lunghezza zero e la
+    // pista trasparente dei clic non sarebbe più raggiungibile. In quel caso
+    // la banda va dagli estremi del vagone.
+    const bandStart =
+      cars.length === 1
+        ? pointAtLength(samples, inset + lead, p0, p1, p2, p3).t
+        : cars[0].t;
+    const bandEnd =
+      cars.length === 1
+        ? pointAtLength(samples, inset + lead + total, p0, p1, p2, p3).t
+        : cars[cars.length - 1].t;
     const bandCurve = subCurve(p0, p1, p2, p3, bandStart, bandEnd);
     const bandPoints = [];
     for (let step = 0; step <= 16; step++) {

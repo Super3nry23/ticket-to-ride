@@ -1624,9 +1624,43 @@ document.addEventListener('click', async (event) => {
         index: Number(actionEl.dataset.index),
       });
       break;
-    case 'draw-tickets':
+    case 'draw-tickets': {
+      const vc = gameContext();
+      if (
+        !vc ||
+        vc.hidden ||
+        vc.view.phase !== 'playing' ||
+        !vc.view.canAct ||
+        vc.view.drawsThisTurn > 0
+      ) {
+        break;
+      }
+      openModal({
+        type: 'confirm',
+        title: 'Pescare i biglietti destinazione?',
+        message:
+          'Pescherai 3 biglietti e dovrai tenerne almeno 1: la pesca conta come il tuo turno.',
+        confirmLabel: 'Pesca biglietti',
+        confirmAction: 'confirm-draw-tickets',
+      });
+      break;
+    }
+    case 'confirm-draw-tickets': {
+      ctx.modal = null;
+      const vc = gameContext();
+      if (
+        !vc ||
+        vc.hidden ||
+        vc.view.phase !== 'playing' ||
+        !vc.view.canAct ||
+        vc.view.drawsThisTurn > 0
+      ) {
+        render();
+        break;
+      }
       await dispatchAction({ type: 'DRAW_TICKETS' });
       break;
+    }
     case 'toggle-station':
       toggleStation();
       break;
