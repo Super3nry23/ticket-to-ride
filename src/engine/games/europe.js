@@ -16,6 +16,8 @@ export const EUROPE = {
   id: 'europe',
   label: 'Europa',
   board: { width: 1400, height: 820 },
+  // Le tratte partono più vicine alle città per lasciare spazio ai vagoni.
+  geometry: { trim: 20 },
   cities: CITIES,
   routes: ROUTES,
   tickets: TICKETS,

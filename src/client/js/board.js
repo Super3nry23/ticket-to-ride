@@ -37,6 +37,12 @@ const ROUTE_FILL = {
 };
 
 const SIBLINGS = new Map();
+const LOCO_FILL = 'url(#locoRainbow)';
+// Gallerie: un contorno dorato tratteggiato che resta visibile anche sotto i treni.
+const TUNNEL_CASING = (geo) =>
+  `<path class="route-tunnel" d="${geo.bandPath}" fill="none" stroke="#e7c775" stroke-width="${
+    BAND_H + 7
+  }" stroke-linecap="round" stroke-dasharray="7 6" opacity=".8"/>`;
 
 function siblingsFor(def) {
   let siblings = SIBLINGS.get(def.id);
@@ -132,33 +138,35 @@ function connector(route, geo, points, color, opacity) {
 
 const SLOT_H = BAND_H - 1;
 
-function slot(car, fill, ready) {
+function slot(car, fill, ready, loco = false) {
   const width = car.width;
   const height = SLOT_H;
-  const light = isLight(fill);
+  const paint = loco ? LOCO_FILL : fill;
+  const light = !loco && isLight(fill);
   const stroke = light ? '#0b2329' : '#041015';
   const outline = ready
     ? `<rect x="${round(-width / 2 - 2.4)}" y="${round(-height / 2 - 2.4)}" width="${round(
         width + 4.8,
       )}" height="${round(height + 4.8)}" rx="2.4" fill="none" stroke="#fff8e8" stroke-width="1.4" stroke-dasharray="2 3" opacity=".85"/>`
     : '';
-  return `<g class="slot" transform="translate(${round(car.x)} ${round(car.y)}) rotate(${round(
-    car.angle,
-  )})">
+  return `<g class="slot${loco ? ' slot--loco' : ''}" transform="translate(${round(car.x)} ${round(
+    car.y,
+  )}) rotate(${round(car.angle)})">
     ${outline}
     <rect x="${round(-width / 2)}" y="${round(-height / 2)}" width="${round(
       width,
-    )}" height="${round(height)}" rx="1.6" fill="${fill}" stroke="${stroke}" stroke-width="1.4"/>
+    )}" height="${round(height)}" rx="1.6" fill="${paint}" stroke="${stroke}" stroke-width="1.4"/>
     <rect x="${round(-width / 2 + 1.6)}" y="${round(-height / 2 + 1.3)}" width="${round(
       width - 3.2,
     )}" height="1.6" rx=".8" fill="#ffffff" opacity=".16"/>
   </g>`;
 }
 
-function train(geo, car, fill, index) {
+function train(geo, car, fill, index, loco = false) {
   const width = car.width - 0.8;
   const height = BAND_H + 1;
-  const light = isLight(fill);
+  const paint = loco ? LOCO_FILL : fill;
+  const light = !loco && isLight(fill);
   const outline = light ? '#082026' : '#fff8ea';
   const window = light ? '#082026' : '#07181d';
   const wheel = light ? '#082026' : '#041015';
@@ -168,8 +176,8 @@ function train(geo, car, fill, index) {
   )} ${round(-height / 2)} L ${round(width / 2)} ${round(-height / 2 + 3.6)} L ${round(
     width / 2,
   )} ${round(height / 2)} L ${round(-width / 2)} ${round(height / 2)} Z`;
-  const blackRim = `<path d="${shape}" fill="${fill}" stroke="#020b0e" stroke-width="4.6" stroke-linejoin="round"/>`;
-  const body = `<path d="${shape}" fill="${fill}" stroke="${outline}" stroke-width="1.6" stroke-linejoin="round"/>`;
+  const blackRim = `<path d="${shape}" fill="${paint}" stroke="#020b0e" stroke-width="4.6" stroke-linejoin="round"/>`;
+  const body = `<path d="${shape}" fill="${paint}" stroke="${outline}" stroke-width="1.6" stroke-linejoin="round"/>`;
   const roof = `<rect x="${round(-width / 2 + 2)}" y="${round(-height / 2 + 1.4)}" width="${round(
     width - 4,
   )}" height="2.1" rx="1.05" fill="#ffffff" opacity=".3"/>`;
@@ -220,9 +228,13 @@ function train(geo, car, fill, index) {
   </g>`;
 }
 
-function renderFree(geo, points, fill, ready) {
+function renderFree(geo, points, fill, ready, route) {
   const boardFill = ready ? fill : shade(fill, 0.18);
-  const slots = geo.cars.map((car) => slot(car, boardFill, ready)).join('');
+  const locoSpaces = route.locoSpaces ?? 0;
+  const slots = geo.cars
+    .map((car, index) => slot(car, boardFill, ready, index < locoSpaces))
+    .join('');
+  const tunnel = route.type === 'tunnel' ? TUNNEL_CASING(geo) : '';
   return `${connector(
     { a: geo.a, b: geo.b },
     geo,
@@ -233,25 +245,80 @@ function renderFree(geo, points, fill, ready) {
     <path class="route-glow" d="${geo.bandPath}" fill="none" stroke="${fill}" stroke-width="${
       BAND_H + 10
     }" stroke-linecap="round" opacity="${ready ? 0.24 : 0.06}"/>
+    ${tunnel}
     <path d="${geo.bandPath}" fill="none" stroke="#020c10" stroke-width="4.6" stroke-linecap="round" opacity=".9"/>
-    <g class="slots">${slots}</g>`;
+    <g class="slots">${slots}</g>
+    ${routeBadge(geo, route)}`;
 }
 
-function renderOwned(geo, points, fill) {
-  const cars = geo.cars.map((car, index) => train(geo, car, fill, index)).join('');
+function renderOwned(geo, points, fill, route) {
+  const locoSpaces = route.locoSpaces ?? 0;
+  const tunnel = route.type === 'tunnel' ? TUNNEL_CASING(geo) : '';
+  const cars = geo.cars
+    .map((car, index) => train(geo, car, fill, index, index < locoSpaces))
+    .join('');
   return `${connector({ a: geo.a, b: geo.b }, geo, points, fill, 0.72)}
     <path class="owned-glow" d="${geo.bandPath}" fill="none" stroke="${fill}" stroke-width="${
       BAND_H + 16
     }" stroke-linecap="round" opacity=".32"/>
     <path d="${geo.bandPath}" fill="none" stroke="#020c10" stroke-width="5" stroke-linecap="round" opacity=".95"/>
     <path d="${geo.bandPath}" fill="none" stroke="${fill}" stroke-width="2" stroke-linecap="round" opacity=".35"/>
-    <g class="train" filter="url(#trainShadow)">${cars}</g>`;
+    ${tunnel}
+    <g class="train" filter="url(#trainShadow)">${cars}</g>
+    ${routeBadge(geo, route)}`;
 }
 
 function renderStationTarget(geo) {
   return `<path class="station-target-glow" d="${geo.bandPath}" fill="none" stroke="#e2b34a" stroke-width="${
     BAND_H + 9
   }" stroke-linecap="round" stroke-dasharray="3 7" opacity=".5"/>`;
+}
+
+function badgePoint(geo, route) {
+  const points = geo.bandPoints;
+  const middle = Math.floor(points.length / 2);
+  const prev = points[middle - 1];
+  const next = points[middle + 1];
+  const dx = next.x - prev.x;
+  const dy = next.y - prev.y;
+  const length = Math.hypot(dx, dy) || 1;
+  let nx = -dy / length;
+  let ny = dx / length;
+  if (route.pairId) {
+    if (route.lane === 1) {
+      nx = -nx;
+      ny = -ny;
+    }
+  } else if (ny > 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const offset = BAND_H / 2 + 9;
+  const point = points[middle];
+  return { x: point.x + nx * offset, y: point.y + ny * offset };
+}
+
+// Un simbolo sul bordo della tratta rende gallerie e locomotive obbligatorie
+// riconoscibili anche quando i vagoni sono già stati piazzati.
+function routeBadge(geo, route) {
+  if (route.type !== 'tunnel' && !route.locoSpaces) return '';
+  const { x, y } = badgePoint(geo, route);
+  const tunnel = route.type === 'tunnel';
+  const ring = tunnel ? '#e7c775' : 'url(#locoRainbow)';
+  const glyph = tunnel
+    ? `<path d="M-4.2 3.2V0a4.2 4.2 0 0 1 8.4 0v3.2" fill="none" stroke="#f4e2ac" stroke-width="1.6" stroke-linecap="round"/>
+       <path d="M-5 3.6h10" stroke="#f4e2ac" stroke-width="1.2" stroke-linecap="round"/>`
+    : `<rect x="-4.4" y="-1.6" width="7.4" height="4.6" rx="1" fill="#f4e2ac"/>
+       <path d="M3 -1.6 5.2 .6H3z" fill="#f4e2ac"/>
+       <circle cx="-2.2" cy="3.7" r="1.2" fill="#f4e2ac"/>
+       <circle cx="2.4" cy="3.7" r="1.2" fill="#f4e2ac"/>
+       <rect x="-2.6" y="-3.6" width="1.8" height="2.2" rx=".4" fill="#f4e2ac"/>`;
+  return `<g class="route-badge ${tunnel ? 'route-badge--tunnel' : 'route-badge--loco'}" transform="translate(${round(
+    x,
+  )} ${round(y)})" aria-hidden="true">
+    <circle r="7" fill="#07161c" stroke="${ring}" stroke-width="1.4" opacity=".94"/>
+    ${glyph}
+  </g>`;
 }
 
 function renderClosed(geo, route) {
@@ -290,6 +357,9 @@ function renderRoute(view, route, options, def, geometry, siblings) {
     (!me || me.trains >= route.length);
   const classes = ['route', `route--${route.color}`, `is-${status.state}`];
   if (route.pairId) classes.push('route--double');
+  if (route.type === 'tunnel') classes.push('is-tunnel');
+  if (route.type === 'ferry') classes.push('is-ferry');
+  if (route.locoSpaces) classes.push('has-loco');
   if (status.free && status.affordable) classes.push('is-affordable');
   if (ready) classes.push('is-ready');
   if (options.selectedRouteId === route.id) classes.push('is-selected');
@@ -300,8 +370,8 @@ function renderRoute(view, route, options, def, geometry, siblings) {
     status.state === 'closed'
       ? renderClosed(geo, route)
       : status.state === 'owned'
-        ? renderOwned(geo, geometry.CITY_POINTS, fill)
-        : renderFree(geo, geometry.CITY_POINTS, fill, ready);
+        ? renderOwned(geo, geometry.CITY_POINTS, fill, route)
+        : renderFree(geo, geometry.CITY_POINTS, fill, ready, route);
   const target = options.stationTarget ? renderStationTarget(geo) : '';
 
   return `<g class="${classes.join(' ')}" data-route-id="${route.id}" role="img" aria-label="${esc(title)}"${tabindex}>
@@ -486,6 +556,13 @@ export function renderBoard(view, options = {}) {
       <filter id="landShadow" x="-10%" y="-10%" width="120%" height="130%">
         <feDropShadow dx="0" dy="-10" stdDeviation="14" flood-color="#000000" flood-opacity=".55"/>
       </filter>
+      <linearGradient id="locoRainbow" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#e4575c"/>
+        <stop offset="0.25" stop-color="#e9bb4e"/>
+        <stop offset="0.5" stop-color="#63c47a"/>
+        <stop offset="0.75" stop-color="#4f9fe8"/>
+        <stop offset="1" stop-color="#a97fe0"/>
+      </linearGradient>
       ${TRAIN_SHADOW}
     </defs>
 

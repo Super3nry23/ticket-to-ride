@@ -4,6 +4,7 @@ export const CITY_R = 13;
 export const BAND_H = 14;
 export const LANE = 11;
 const TRIM = 23;
+const MIN_CAR_WIDTH = 18;
 const CAR_GAP = 3.2;
 const SPREAD = 18;
 const FAN_ANGLE = 0.95;
@@ -14,7 +15,7 @@ function angleBetween(from, to) {
   return Math.atan2(to.y - from.y, to.x - from.x);
 }
 
-function spreadRing(entries) {
+function spreadRing(entries, trim) {
   const count = entries.length;
   if (count < 2) return;
 
@@ -47,7 +48,7 @@ function spreadRing(entries) {
       const right = ordered[index + 1];
       const gap = right.angle - left.angle;
       if (gap > FAN_ANGLE) continue;
-      const natural = TRIM * Math.sin(gap) * 0.85;
+      const natural = trim * Math.sin(gap) * 0.85;
       const required = half(left.entry) + half(right.entry) - natural;
       if (required <= 0) continue;
       const current = right.offset - left.offset;
@@ -155,6 +156,9 @@ function subCurve(p0, p1, p2, p3, t0, t1) {
 export function createGeometry(def) {
   const W = def.board.width;
   const H = def.board.height;
+  // Il tabellone può avvicinare le tratte alle città per guadagnare spazio
+  // per i vagoni (l'Europa ne ha bisogno); gli USA mantengono il rifilo storico.
+  const trim = def.geometry?.trim ?? TRIM;
 
   // Le coordinate città sono espresse con la latitudine crescente verso l'alto:
   // in SVG l'asse Y punta in basso, quindi va ribaltato una volta qui.
@@ -190,7 +194,7 @@ export function createGeometry(def) {
     for (const groups of byCity.values()) {
       const entries = [...groups.values()];
       entries.sort((a, b) => a.angle - b.angle);
-      spreadRing(entries);
+      spreadRing(entries, trim);
       for (const entry of entries) {
         for (const { route, end } of entry.routes) {
           if (!endpointOffsets.has(route.id)) endpointOffsets.set(route.id, {});
@@ -213,10 +217,10 @@ export function createGeometry(def) {
     const dy = Math.sin(startAngle);
     const perp = { x: -dy, y: dx };
 
-    const ax = fromCity.x + dx * TRIM + perp.x * offsets.a;
-    const ay = fromCity.y + dy * TRIM + perp.y * offsets.a;
-    const bx = toCity.x + Math.cos(endAngle) * TRIM - perp.x * offsets.b;
-    const by = toCity.y + Math.sin(endAngle) * TRIM - perp.y * offsets.b;
+    const ax = fromCity.x + dx * trim + perp.x * offsets.a;
+    const ay = fromCity.y + dy * trim + perp.y * offsets.a;
+    const bx = toCity.x + Math.cos(endAngle) * trim - perp.x * offsets.b;
+    const by = toCity.y + Math.sin(endAngle) * trim - perp.y * offsets.b;
 
     const chord = Math.hypot(bx - ax, by - ay) || 1;
     const lane = route.pairId ? (route.lane === 0 ? -LANE : LANE) : 0;
@@ -235,7 +239,7 @@ export function createGeometry(def) {
     const samples = sampleCurve(p0, p1, p2, p3);
     const usable = samples[samples.length - 1].length;
     const carWidth = Math.max(
-      11,
+      MIN_CAR_WIDTH,
       Math.min(34, (usable - (route.length - 1) * CAR_GAP) / route.length),
     );
     const total = route.length * carWidth + (route.length - 1) * CAR_GAP;

@@ -361,6 +361,14 @@ function privacyVeil(view, ctx) {
   </div>`;
 }
 
+function boardLegend(view) {
+  if (view.game !== 'europe') return '';
+  return `<div class="board-legend" aria-label="Legenda del tabellone">
+    <span class="board-legend__item"><i class="board-legend__tunnel" aria-hidden="true"></i>Galleria</span>
+    <span class="board-legend__item"><i class="board-legend__loco" aria-hidden="true"></i>Loco obbligatoria</span>
+  </div>`;
+}
+
 export function renderGame(vc, ctx) {
   const { view } = vc;
   const choiceActive = ctx.modal?.type === 'tickets' && !vc.hidden;
@@ -396,6 +404,7 @@ export function renderGame(vc, ctx) {
       <section class="board-stage ${choiceTickets.length ? 'has-choice' : ''}" aria-label="Tabellone">
         <div class="board-scroll">${renderBoard(view, boardOptions)}</div>
         ${choiceTickets.length ? ticketStrip(ctx, view, choiceTickets) : ''}
+        ${boardLegend(view)}
         <div class="board-pan-tip" aria-hidden="true">${icon('arrowRight', 13)} Scorri la mappa</div>
         ${view.finalTurnsRemaining !== null && view.phase !== 'game-over'
           ? `<div class="final-flag">${icon('clock', 15)} Ultimo giro · ${view.finalTurnsRemaining} ${plural(view.finalTurnsRemaining, 'turno', 'turni')}</div>`

@@ -107,6 +107,22 @@ test('la geometria Europa copre tutte le tratte e resta nei limiti', () => {
   }
 });
 
+test('le tratte Europa hanno spazio per vagoni pieni', () => {
+  const geometry = geometryFor(EUROPE);
+  const bands = new Map();
+  for (const route of EUROPE.routes) {
+    const geo = geometry.ROUTE_GEOMETRY.get(route.id);
+    // Nessun vagone compresso: il tabellone rilassato garantisce almeno 24px.
+    assert.ok(geo.carWidth >= 23.5, `${route.id}: ${geo.carWidth.toFixed(1)}px`);
+    const band = route.length * geo.carWidth + (route.length - 1) * 3.2;
+    if (!bands.has(route.length)) bands.set(route.length, []);
+    bands.get(route.length).push(band);
+  }
+  // Una tratta da 4 vagoni non può sembrare più corta di una da 2.
+  assert.ok(Math.min(...bands.get(4)) > Math.max(...bands.get(2)));
+  assert.ok(Math.min(...bands.get(3)) > Math.max(...bands.get(2)));
+});
+
 function fakeLabelRoot(cities) {
   const labels = cities.map((city) => ({
     dataset: { cityId: city.id },

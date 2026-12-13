@@ -4,7 +4,8 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { project } from './europe-projection.mjs';
+import { BOARD, project } from './europe-projection.mjs';
+import { relaxLayout } from './europe-layout.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = join(HERE, 'data');
@@ -57,16 +58,16 @@ const cityRows = parseCsv(await readFile(join(DATA_DIR, 'europe-cities.csv'), 'u
 const routeRows = JSON.parse(await readFile(join(DATA_DIR, 'europe-routes.json'), 'utf8'));
 const ticketRows = JSON.parse(await readFile(join(DATA_DIR, 'tickets-1912.json'), 'utf8'));
 
-const cities = cityRows.map((row) => {
+const projectedCities = cityRows.map((row) => {
   const name = cityName(row.City);
   const lon = name === 'Sofia' ? 23.3219 : Number(row.Longitude);
   const lat = name === 'Sofia' ? 42.6977 : Number(row.Latitude);
   const { x, y } = project(lon, lat);
-  return { id: slug(name), name, x: round5(x), y: round5(y) };
+  return { id: slug(name), name, x, y };
 });
 
-const cityIdByName = new Map(cities.map((city) => [city.name, city.id]));
-if (cityIdByName.size !== cities.length) throw new Error('id città duplicati');
+const cityIdByName = new Map(projectedCities.map((city) => [city.name, city.id]));
+if (cityIdByName.size !== projectedCities.length) throw new Error('id città duplicati');
 
 const routeCityId = (name) => {
   const canonical = cityName(name);
@@ -87,6 +88,28 @@ const normalizedRoutes = routeRows.map((row) => {
     color: colorName(row.color),
     type,
     loco: row.loco,
+  };
+});
+
+// La geografia reale non rispetta il numero di vagoni delle tratte: la
+// disposizione viene rilassata per lasciare spazio a tutti i vagoni senza
+// comprimerli. Vedi tools/europe-layout.mjs.
+const relaxedCities = relaxLayout(
+  projectedCities.map((city) => ({
+    id: city.id,
+    x: city.x * BOARD.width,
+    y: (1 - city.y) * BOARD.height,
+  })),
+  normalizedRoutes,
+  { width: BOARD.width, height: BOARD.height },
+);
+
+const cities = projectedCities.map((city) => {
+  const point = relaxedCities.get(city.id);
+  return {
+    ...city,
+    x: round5(point.x / BOARD.width),
+    y: round5(1 - point.y / BOARD.height),
   };
 });
 
@@ -137,6 +160,7 @@ const tickets = ticketRows
 const output = [
   '// File generato da tools/make-europe-data.mjs: non modificarlo a mano.',
   '// Dati verificati del tabellone Ticket to Ride Europa (edizione base).',
+  '// Coordinate rilassate da tools/europe-layout.mjs: vagoni a grandezza piena.',
   '',
   "import { COLORS } from './shared.js';",
   '',

@@ -1,4 +1,4 @@
-const CACHE = 'ttr-v23';
+const CACHE = 'ttr-v24';
 const SHELL = [
   '/',
   '/index.html',
