@@ -44,6 +44,22 @@ const LABEL_SUGGESTIONS = {
   },
 };
 
+// Posizioni fisse per le etichette dell'Europa che il punteggio automatico
+// sposterebbe sopra le tratte: sono state scelte a mano e vanno rispettate.
+const FIXED_LABEL_POSITIONS = {
+  europe: {
+    amsterdam: { x: 393.3, y: 265.3, anchor: 'middle' },
+    smolensk: { x: 1103.7, y: 211.1, anchor: 'middle' },
+    munchen: { x: 632, y: 477.5, anchor: 'start' },
+    venezia: { x: 568.5, y: 548.3, anchor: 'end' },
+    zagrab: { x: 674.3, y: 565.9, anchor: 'middle' },
+    marseille: { x: 446.8, y: 626.7, anchor: 'start' },
+    angora: { x: 1129.8, y: 730.5, anchor: 'middle' },
+    erzurum: { x: 1350.4, y: 736.5, anchor: 'middle' },
+    smyrna: { x: 991.3, y: 775.5, anchor: 'middle' },
+  },
+};
+
 function pointSegmentDistance(point, a, b) {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -248,14 +264,31 @@ export function createLabelEngine(def, geometry) {
       if (!changed) break;
     }
 
-    return [...chosen.values()].map(({ entry, best }) => ({
-      cityId: entry.city.id,
-      x: best.x,
-      y: best.y,
-      anchor: best.anchor,
-      radius: best.radius,
-      box: best.box,
-    }));
+    const fixedFor = (entry) => {
+      const fixed = FIXED_LABEL_POSITIONS[def.id]?.[entry.city.id];
+      if (!fixed) return null;
+      const point = CITY_POINTS.get(entry.city.id);
+      return {
+        cityId: entry.city.id,
+        x: fixed.x,
+        y: fixed.y,
+        anchor: fixed.anchor,
+        radius: Math.hypot(fixed.x - point.x, fixed.y - point.y),
+        box: labelBox(fixed.x, fixed.y, fixed.anchor, entry.textWidth, 1),
+      };
+    };
+
+    return [...chosen.values()].map(
+      ({ entry, best }) =>
+        fixedFor(entry) ?? {
+          cityId: entry.city.id,
+          x: best.x,
+          y: best.y,
+          anchor: best.anchor,
+          radius: best.radius,
+          box: best.box,
+        },
+    );
   }
 
   function candidatesFor(entry) {
