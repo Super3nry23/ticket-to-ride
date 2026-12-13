@@ -32,6 +32,7 @@ export function relaxLayout(points, routes, options = {}) {
   const tuning = { ...EUROPE_LAYOUT, ...options };
   const width = tuning.width ?? 1400;
   const height = tuning.height ?? 820;
+  const pinned = new Set(tuning.pinned ?? []);
 
   const ids = points.map((point) => point.id);
   const index = new Map(ids.map((id, i) => [id, i]));
@@ -95,6 +96,7 @@ export function relaxLayout(points, routes, options = {}) {
 
     const rate = tuning.step / (1 + iteration / tuning.stepHorizon);
     for (let i = 0; i < position.length; i++) {
+      if (pinned.has(ids[i])) continue;
       position[i].x = Math.max(
         tuning.margin,
         Math.min(width - tuning.margin, position[i].x + force[i].x * rate),
@@ -152,6 +154,9 @@ export function expandFromOrigin(points, options = {}) {
 export function applyNudges(points, nudges = EUROPE_EXPANSION.nudges) {
   const result = new Map(points);
   for (const [id, nudge] of Object.entries(nudges)) {
+    if (!Number.isFinite(nudge?.dx) || !Number.isFinite(nudge?.dy)) {
+      throw new Error(`aggiustamento non valido per ${id}`);
+    }
     const point = points.get(id);
     if (!point) continue;
     result.set(id, { x: point.x + nudge.dx, y: point.y + nudge.dy });

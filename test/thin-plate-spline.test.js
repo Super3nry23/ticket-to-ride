@@ -20,3 +20,15 @@ test('la TPS passa esattamente per i punti di controllo', () => {
   assert.equal(folds.negative, 0);
   assert.ok(folds.minDet > 0);
 });
+
+test('checkFolds riconosce una piega', () => {
+  // x' = 50 + (x - 50)^2 / 400 ha derivata negativa a sinistra di 50.
+  const folded = {
+    warp(x, y) {
+      return { x: 50 + ((x - 50) ** 2) / 400, y };
+    },
+  };
+  const folds = checkFolds(folded, { width: 100, height: 100, step: 5 });
+  assert.ok(folds.negative > 0);
+  assert.ok(folds.minDet <= 0);
+});

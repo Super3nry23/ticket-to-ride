@@ -3,6 +3,7 @@
 // I GeoJSON scaricati restano in tools/.cache/ e non vengono committati.
 
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BOARD, project } from './europe-projection.mjs';
@@ -337,6 +338,10 @@ for (const [name, path] of [
 
 console.log('land', land.length, 'lakes', lakes.length, 'borders', borders.length);
 
+const artHash = createHash('sha256')
+  .update(`${land}|${lakes}|${borders}`)
+  .digest('hex');
+
 const warpLines = controls
   .map(
     ({ id, fromX, fromY, toX, toY }) =>
@@ -352,6 +357,7 @@ export const BORDERS_PATH = ${JSON.stringify(borders)};
 export const MAP_WARP = [
 ${warpLines}
 ];
+export const MAP_ART_HASH = ${JSON.stringify(artHash)};
 `;
 
 await writeFile(OUTPUT, module);

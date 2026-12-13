@@ -248,6 +248,22 @@ test('i vagoni Europa di tratte non correlate restano ad almeno 6 px', () => {
   assert.deepEqual(violations, []);
 });
 
+test('i vagoni Europa restano dentro gli estremi della tratta', () => {
+  const violations = [];
+  for (const route of EUROPE.routes) {
+    const geo = geometryFor(EUROPE).ROUTE_GEOMETRY.get(route.id);
+    const total = route.length * geo.carWidth + (route.length - 1) * 3.2;
+    if (total > geo.usable + 1e-9) {
+      violations.push({
+        route: route.id,
+        total: Math.round(total * 100) / 100,
+        usable: Math.round(geo.usable * 100) / 100,
+      });
+    }
+  }
+  assert.deepEqual(violations, []);
+});
+
 test('le bande Europa di tratte non correlate restano ad almeno 14 px', () => {
   const geometry = geometryFor(EUROPE);
   const segments = EUROPE.routes.flatMap((route) => {

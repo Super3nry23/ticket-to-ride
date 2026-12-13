@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { LAND_PATH, LAKES_PATH, BORDERS_PATH, MAP_WARP } from '../src/client/js/map-art-europe.js';
+import { createHash } from 'node:crypto';
+import { LAND_PATH, LAKES_PATH, BORDERS_PATH, MAP_WARP, MAP_ART_HASH } from '../src/client/js/map-art-europe.js';
 import { createTps, checkFolds } from '../tools/thin-plate-spline.mjs';
 import { loadProjectedCities } from '../tools/europe-cities.mjs';
 import { clientGame, CLIENT_GAMES } from '../src/client/js/games.js';
@@ -76,6 +77,16 @@ test('la mappa Europa è deformata esattamente sulle città', async () => {
   });
   assert.equal(folds.negative, 0);
   assert.ok(folds.minDet > 0);
+});
+
+const EXPECTED_ART_HASH = 'b78e53ca3b21daab48b810ca4c02dc4288b1e2817a45aa89e25354427a9925f9';
+
+test('l’arte Europa è quella generata con la deformazione', () => {
+  const hash = createHash('sha256')
+    .update(`${LAND_PATH}|${LAKES_PATH}|${BORDERS_PATH}`)
+    .digest('hex');
+  assert.equal(MAP_ART_HASH, hash);
+  assert.equal(MAP_ART_HASH, EXPECTED_ART_HASH);
 });
 
 test('le catene panoramiche Europa usano città esistenti', () => {

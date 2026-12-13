@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BOARD } from './europe-projection.mjs';
-import { applyNudges, expandFromOrigin, relaxLayout } from './europe-layout.mjs';
+import { applyNudges, EUROPE_EXPANSION, expandFromOrigin, relaxLayout } from './europe-layout.mjs';
 import { cityName, loadProjectedCities } from './europe-cities.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -69,7 +69,19 @@ const relaxedCities = relaxLayout(
   normalizedRoutes,
   { width: BOARD.width, height: BOARD.height },
 );
-const settledCities = applyNudges(expandFromOrigin(relaxedCities));
+const expandedCities = applyNudges(expandFromOrigin(relaxedCities));
+// L'espansione può accorciare tratte corte (Francoforte–Monaco, Dieppe–Londra):
+// una seconda rilassatura tiene ferme le città appena sistemate e lascia
+// muovere le altre quanto basta perché i vagoni restino dentro la tratta.
+const settledCities = relaxLayout(
+  [...expandedCities].map(([id, point]) => ({ id, x: point.x, y: point.y })),
+  normalizedRoutes,
+  {
+    width: BOARD.width,
+    height: BOARD.height,
+    pinned: ['paris', ...EUROPE_EXPANSION.targets, 'budapest'],
+  },
+);
 
 const cities = projectedCities.map((city) => {
   const point = settledCities.get(city.id);

@@ -4,6 +4,7 @@ import {
   EUROPE_EXPANSION,
   applyNudges,
   expandFromOrigin,
+  relaxLayout,
 } from '../tools/europe-layout.mjs';
 
 const close = (actual, expected) =>
@@ -38,6 +39,50 @@ test('l’aggiustamento di Budapest sposta solo la città indicata', () => {
   assert.deepEqual(nudged.get('wien'), { x: 700, y: 400 });
   close(nudged.get('budapest').x, 782.2);
   close(nudged.get('budapest').y, 470.1);
+});
+
+test('espansione e aggiustamento non mutano l’input', () => {
+  const points = new Map([
+    ['paris', { x: 400, y: 400 }],
+    ['near', { x: 450, y: 400 }],
+  ]);
+  const snapshot = new Map([
+    ['paris', { x: 400, y: 400 }],
+    ['near', { x: 450, y: 400 }],
+  ]);
+  expandFromOrigin(points, { origin: 'paris', targets: ['near'] });
+  applyNudges(points, { near: { dx: 1, dy: 1 } });
+  assert.deepEqual([...points], [...snapshot]);
+});
+
+test('gli obiettivi mancanti vengono ignorati', () => {
+  const points = new Map([['paris', { x: 400, y: 400 }]]);
+  const expanded = expandFromOrigin(points, { origin: 'paris', targets: ['nope'] });
+  assert.deepEqual([...expanded], [['paris', { x: 400, y: 400 }]]);
+});
+
+test('un’origine mancante è un errore', () => {
+  assert.throws(
+    () => expandFromOrigin(new Map([['near', { x: 1, y: 1 }]]), { origin: 'paris', targets: ['near'] }),
+    /paris/,
+  );
+});
+
+test('un aggiustamento incompleto è un errore', () => {
+  const points = new Map([['x', { x: 1, y: 1 }]]);
+  assert.throws(() => applyNudges(points, { x: { dx: 1 } }), /x/);
+});
+
+test('la rilassatura può bloccare le città già sistemate', () => {
+  const points = [
+    { id: 'a', x: 100, y: 100 },
+    { id: 'b', x: 110, y: 100 },
+    { id: 'c', x: 600, y: 600 },
+  ];
+  const routes = [{ a: 'a', b: 'b', length: 6 }];
+  const relaxed = relaxLayout(points, routes, { pinned: ['a'], iterations: 60 });
+  assert.deepEqual(relaxed.get('a'), { x: 100, y: 100 });
+  assert.ok(relaxed.get('b').x > 150, `b: ${relaxed.get('b').x}`);
 });
 
 test('la configurazione Europa usa il fattore 1,12 e i cinque obiettivi', () => {
