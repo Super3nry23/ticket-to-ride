@@ -2255,10 +2255,22 @@ a {
 }
 
 .board-legend__tunnel {
-  width: 18px;
-  height: 8px;
-  border: 1.5px dashed #e7c775;
-  border-radius: 3px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 9px;
+  border: 2px solid #020b0e;
+  border-radius: 999px;
+  background: #aab9b9;
+}
+
+.board-legend__tunnel::after {
+  content: '';
+  width: 8px;
+  height: 4px;
+  border-radius: 999px;
+  background: #0a1416;
 }
 
 .board-legend__loco {
@@ -2947,10 +2959,10 @@ a {
 }
 
 .card--white {
-  --card: #f7f0df;
-  --card-deep: #c9b893;
+  --card: #fffdf7;
+  --card-deep: #cdbf9f;
   --wagon-ink: #2a2720;
-  --wagon-light: #fffdf4;
+  --wagon-light: #ffffff;
 }
 
 .card--blue {
@@ -2975,10 +2987,10 @@ a {
 }
 
 .card--black {
-  --card: #4a4d4b;
-  --card-deep: #141817;
+  --card: #1b1e1f;
+  --card-deep: #050707;
   --wagon-ink: #f0e6cd;
-  --wagon-light: #33302b;
+  --wagon-light: #3a3d3c;
 }
 
 .card--red {

@@ -77,10 +77,10 @@ test('le corsie doppie restano cliccabili anche quando sono vicine', async () =>
   // Gallerie e traghetti restano riconoscibili a colpo d'occhio.
   assert.equal((svg.match(/class="route[^"]*is-tunnel/g) ?? []).length, 19);
   assert.equal((svg.match(/class="route[^"]*is-ferry/g) ?? []).length, 13);
-  assert.equal((svg.match(/class="route-tunnel"/g) ?? []).length, 19);
+  assert.equal((svg.match(/slot slot--tunnel/g) ?? []).length, 59);
+  assert.equal(svg.includes('route-badge'), false);
+  assert.equal(svg.includes('route-tunnel'), false);
   assert.equal((svg.match(/slot slot--loco/g) ?? []).length, 17);
-  assert.equal((svg.match(/route-badge--tunnel/g) ?? []).length, 19);
-  assert.equal((svg.match(/route-badge--loco/g) ?? []).length, 13);
   assert.match(svg, /id="locoRainbow"/);
 
   const css = await readFile(new URL('../src/client/styles.css', import.meta.url), 'utf8');

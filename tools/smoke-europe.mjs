@@ -223,8 +223,8 @@ try {
       ferryRoutes: [...document.querySelectorAll('.board-svg .route')].filter((el) =>
         (el.getAttribute('aria-label') ?? '').includes('traghetto'),
       ).length,
-      tunnelBadges: document.querySelectorAll('.board-svg .route-badge--tunnel').length,
-      locoBadges: document.querySelectorAll('.board-svg .route-badge--loco').length,
+      badges: document.querySelectorAll('.board-svg .route-badge').length,
+      tunnelSlots: document.querySelectorAll('.board-svg .slot--tunnel').length,
       legend: document.querySelector('.board-legend')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
       stationsLeft: document.querySelector('.player-row .player-stat--stations b')?.textContent.trim() ?? null,
       actor: document.querySelector('.turn-copy h2')?.textContent.trim() ?? null,
@@ -238,8 +238,8 @@ try {
   if (board.routes !== 101) report.failures.push(`tratte nel DOM: ${board.routes}`);
   if (board.tunnelRoutes !== 19) report.failures.push(`gallerie nel DOM: ${board.tunnelRoutes}`);
   if (board.ferryRoutes !== 13) report.failures.push(`traghetti nel DOM: ${board.ferryRoutes}`);
-  if (board.tunnelBadges !== 19) report.failures.push(`badge gallerie: ${board.tunnelBadges}`);
-  if (board.locoBadges !== 13) report.failures.push(`badge locomotive: ${board.locoBadges}`);
+  if (board.badges !== 0) report.failures.push(`simboli sulle tratte: ${board.badges}`);
+  if (board.tunnelSlots !== 59) report.failures.push(`vagoni galleria: ${board.tunnelSlots}`);
   if (!board.legend?.includes('Galleria') || !board.legend?.includes('Loco obbligatoria')) {
     report.failures.push(`legenda tabellone: ${board.legend}`);
   }

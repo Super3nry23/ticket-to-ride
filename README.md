@@ -19,8 +19,8 @@ grafica originale, nessuna pubblicità e nessun account.
 - Regole Europa: 3 stazioni a testa (costo 1, 2 o 3 carte, +4 punti per quelle non
   usate), gallerie con 3 carte rivelate e traghetti con locomotive obbligatorie.
 - Tabellone Europa con vagoni a grandezza piena: le tratte sono distanziate in base ai
-  vagoni richiesti, le gallerie hanno un tratteggio dorato e un simbolo ad arco, i
-  traghetti mostrano vagoni arcobaleno e un simbolo locomotiva (con legenda sul bordo).
+  vagoni richiesti, le gallerie hanno vagoni a capsula con un condotto interno a contrasto,
+  i traghetti mostrano vagoni arcobaleno (con legenda sul bordo).
 - Partita locale in hot-seat con salvataggio automatico e ripresa.
 - Stanze online private: si entra con un codice di 5 caratteri, un link d'invito o
   scegliendo una stanza aperta dall'elenco automatico in home.
