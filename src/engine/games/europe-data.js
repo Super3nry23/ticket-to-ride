@@ -105,7 +105,7 @@ export const ROUTES = [
   { id: 'e048', a: 'riga', b: 'petrograd', length: 4, color: 'grey', type: 'train', locoSpaces: 0, pairId: null, lane: 0 },
   { id: 'e049', a: 'stockholm', b: 'petrograd', length: 8, color: 'grey', type: 'tunnel', locoSpaces: 0, pairId: null, lane: 0 },
   { id: 'e050', a: 'smyrna', b: 'constantinople', length: 2, color: 'grey', type: 'tunnel', locoSpaces: 0, pairId: null, lane: 0 },
-  { id: 'e051', a: 'smyrna', b: 'palermo', length: 6, color: 'grey', type: 'ferry', locoSpaces: 2, pairId: null, lane: 0 },
+  { id: 'e051', a: 'smyrna', b: 'palermo', length: 6, color: 'grey', type: 'ferry', locoSpaces: 2, pairId: null, lane: 0, bend: -0.16 },
   { id: 'e052', a: 'smyrna', b: 'athina', length: 2, color: 'grey', type: 'ferry', locoSpaces: 1, pairId: null, lane: 0 },
   { id: 'e053', a: 'constantinople', b: 'sofia', length: 3, color: 'blue', type: 'train', locoSpaces: 0, pairId: null, lane: 0 },
   { id: 'e054', a: 'constantinople', b: 'bucuresti', length: 3, color: 'yellow', type: 'train', locoSpaces: 0, pairId: null, lane: 0 },

@@ -224,15 +224,20 @@ export function createGeometry(def) {
 
     const chord = Math.hypot(bx - ax, by - ay) || 1;
     const lane = route.pairId ? (route.lane === 0 ? -LANE : LANE) : 0;
+    // Alcune tratte (es. il traghetto Palermo–Smirne) curvano per seguire il
+    // mare ed evitare le città che la linea retta attraverserebbe.
+    const bend = route.bend ?? 0;
+    const bowX = perp.x * chord * bend;
+    const bowY = perp.y * chord * bend;
 
     const p0 = { x: ax, y: ay };
     const p1 = {
-      x: ax + dx * chord * 0.33 + perp.x * lane * 1.33,
-      y: ay + dy * chord * 0.33 + perp.y * lane * 1.33,
+      x: ax + dx * chord * 0.33 + perp.x * lane * 1.33 + bowX,
+      y: ay + dy * chord * 0.33 + perp.y * lane * 1.33 + bowY,
     };
     const p2 = {
-      x: bx - dx * chord * 0.33 + perp.x * lane * 1.33,
-      y: by - dy * chord * 0.33 + perp.y * lane * 1.33,
+      x: bx - dx * chord * 0.33 + perp.x * lane * 1.33 + bowX,
+      y: by - dy * chord * 0.33 + perp.y * lane * 1.33 + bowY,
     };
     const p3 = { x: bx, y: by };
 

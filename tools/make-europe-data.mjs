@@ -88,6 +88,7 @@ const normalizedRoutes = routeRows.map((row) => {
     color: colorName(row.color),
     type,
     loco: row.loco,
+    bend: row.bend ?? 0,
   };
 });
 
@@ -143,6 +144,7 @@ const routes = normalizedRoutes.map((route, index) => {
     locoSpaces: route.type === 'ferry' ? route.loco : 0,
     pairId,
     lane,
+    bend: route.bend,
   };
 });
 
@@ -169,7 +171,7 @@ const output = [
   '];',
   '',
   'export const ROUTES = [',
-  ...routes.map((route) => `  { id: ${quote(route.id)}, a: ${quote(route.a)}, b: ${quote(route.b)}, length: ${route.length}, color: ${quote(route.color)}, type: ${quote(route.type)}, locoSpaces: ${route.locoSpaces}, pairId: ${route.pairId ? quote(route.pairId) : 'null'}, lane: ${route.lane} },`),
+  ...routes.map((route) => `  { id: ${quote(route.id)}, a: ${quote(route.a)}, b: ${quote(route.b)}, length: ${route.length}, color: ${quote(route.color)}, type: ${quote(route.type)}, locoSpaces: ${route.locoSpaces}, pairId: ${route.pairId ? quote(route.pairId) : 'null'}, lane: ${route.lane}${route.bend ? `, bend: ${route.bend}` : ''} },`),
   '];',
   '',
   'export const TICKETS = [',

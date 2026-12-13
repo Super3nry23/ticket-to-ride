@@ -2,8 +2,23 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARD, CITIES, ROUTES } from '../src/engine/data.js';
 import { EUROPE } from '../src/engine/games/europe.js';
-import { CITY_POINTS, ROUTE_GEOMETRY, geometryFor } from '../src/client/js/route-geometry.js';
+import {
+  CITY_POINTS,
+  CITY_R,
+  BAND_H,
+  ROUTE_GEOMETRY,
+  geometryFor,
+} from '../src/client/js/route-geometry.js';
 import { placeCityLabels } from '../src/client/js/board-labels.js';
+
+function pointSegmentDistance(point, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const length = dx * dx + dy * dy;
+  const t = length ? ((point.x - a.x) * dx + (point.y - a.y) * dy) / length : 0;
+  const clamped = Math.max(0, Math.min(1, t));
+  return Math.hypot(point.x - (a.x + clamped * dx), point.y - (a.y + clamped * dy));
+}
 
 function carPolygon(car) {
   const rad = (car.angle * Math.PI) / 180;
@@ -105,6 +120,30 @@ test('la geometria Europa copre tutte le tratte e resta nei limiti', () => {
       assert.ok(car.y >= 0 && car.y <= 820);
     }
   }
+});
+
+test('nessuna tratta attraversa il nodo di una città estranea', () => {
+  const geometry = geometryFor(EUROPE);
+  const clearance = CITY_R + BAND_H / 2;
+  const violations = [];
+  for (const route of EUROPE.routes) {
+    const points = geometry.ROUTE_GEOMETRY.get(route.id).bandPoints;
+    for (const [cityId, point] of geometry.CITY_POINTS) {
+      if (cityId === route.a || cityId === route.b) continue;
+      let distance = Infinity;
+      for (let index = 1; index < points.length; index++) {
+        distance = Math.min(distance, pointSegmentDistance(point, points[index - 1], points[index]));
+      }
+      if (distance < clearance) {
+        violations.push({
+          route: route.id,
+          city: cityId,
+          distance: Math.round(distance * 10) / 10,
+        });
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
 });
 
 test('le tratte Europa hanno spazio per vagoni pieni', () => {

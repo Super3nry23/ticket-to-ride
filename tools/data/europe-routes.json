@@ -660,7 +660,8 @@
   ],
   "color": "gray",
   "loco": 2,
-  "dbl": false
+  "dbl": false,
+  "bend": -0.16
  },
  {
   "a": "Smyrna",
