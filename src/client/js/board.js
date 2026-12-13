@@ -367,25 +367,47 @@ function renderRoute(view, route, options, def, geometry, siblings) {
   </g>`;
 }
 
+function renderCityStation(city, owner, point) {
+  const fill = PLAYER_ROUTE[owner.colorId] ?? PLAYER_HEX.get(owner.colorId) ?? '#d95c48';
+  const light = isLight(fill);
+  const trim = light ? '#082026' : '#fff8ea';
+  const roof = shade(fill, 0.3, '#041015');
+  const clockFace = light ? '#fff8ea' : '#06171d';
+  return `<g class="city-station" transform="translate(${round(point.x)} ${round(point.y)})">
+    <title>Stazione di ${esc(city.name)} · ${esc(owner.name)}</title>
+    <circle class="city-station-halo" r="20" fill="${fill}" opacity="0.24"/>
+    <path d="M-12.5 8.5 H12.5 M-9.5 8.5 V-1 L-12 -1 L0 -12.5 L12 -1 L9.5 -1 V8.5 Z" fill="${fill}" stroke="#020b0e" stroke-width="4.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="-12.5" y="7.2" width="25" height="2.8" rx="1.4" fill="${trim}" stroke="#020b0e" stroke-width="1"/>
+    <path d="M-9.5 7.4 V-1.5 L0 -10.5 L9.5 -1.5 V7.4 Z" fill="${fill}" stroke="${trim}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M-12.5 -0.8 L0 -12.5 L12.5 -0.8 L10.2 1.1 L0 -8.5 L-10.2 1.1 Z" fill="${roof}" stroke="${trim}" stroke-width="1.1" stroke-linejoin="round"/>
+    <circle cx="0" cy="-4.2" r="2.1" fill="${trim}"/>
+    <circle cx="0" cy="-4.2" r="1.05" fill="${clockFace}"/>
+    <path d="M-3.3 7.4 V2.4 A3.3 3.3 0 0 1 3.3 2.4 V7.4 Z" fill="#06171d" stroke="${trim}" stroke-width="0.9"/>
+  </g>`;
+}
+
 function renderCityNode(view, city, geometry, options) {
   const point = geometry.CITY_POINTS.get(city.id);
   const ownerId = view.stationCities?.[city.id];
   const owner = ownerId ? view.players.find((player) => player.id === ownerId) : null;
   const pickable = Boolean(options.stationMode) && !owner;
+  const selected = Boolean(options.selectedCityId === city.id) && !owner;
   const classes = ['city'];
   if (owner) classes.push('has-station');
   if (pickable) classes.push('is-station-pickable');
-  const station = owner
-    ? `<g class="city-station" transform="translate(${round(point.x + 9)} ${round(point.y - 9)})">
-        <title>Stazione di ${esc(city.name)} · ${esc(owner.name)}</title>
-        <circle class="city-station-ring" r="6.4" fill="${PLAYER_HEX.get(owner.colorId) ?? '#d95c48'}"/>
-        <circle class="city-station-core" r="2.1"/>
+  if (selected) classes.push('is-station-selected');
+  const station = owner ? renderCityStation(city, owner, point) : '';
+  const pickPrompt = pickable || selected
+    ? `<g class="city-station-ghost" transform="translate(${round(point.x)} ${round(point.y)})" aria-hidden="true">
+        <circle class="city-station-ghost-ring" r="16"/>
+        <path class="city-station-ghost-roof" d="M-6.5 2.5 L0 -3.5 L6.5 2.5 M-4.5 1.2 V6 H4.5 V1.2"/>
       </g>`
     : '';
   return `<g class="${classes.join(' ')}" data-city-id="${city.id}" data-action="pick-station-city"${pickable ? ' tabindex="0" role="button"' : ''}>
     <circle class="city-halo" cx="${round(point.x)}" cy="${round(point.y)}" r="18"/>
     <circle class="city-ring" cx="${round(point.x)}" cy="${round(point.y)}" r="${CITY_R}"/>
     <circle class="city-core" cx="${round(point.x)}" cy="${round(point.y)}" r="4.6"/>
+    ${pickPrompt}
     ${station}
   </g>`;
 }
@@ -508,7 +530,12 @@ export function renderBoard(view, options = {}) {
       })()
     : '';
   const cityNodes = def.cities
-    .map((city) => renderCityNode(view, city, geometry, { stationMode }))
+    .map((city) =>
+      renderCityNode(view, city, geometry, {
+        stationMode,
+        selectedCityId: options.selectedCityId ?? null,
+      }),
+    )
     .join('');
   const cityLabels = def.cities
     .map((city) =>

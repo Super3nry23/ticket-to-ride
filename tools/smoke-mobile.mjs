@@ -81,25 +81,29 @@ await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeig
 await wait(300);
 await page.screenshot({ path: '/tmp/opencode/ttr-mobile-game-bottom.png' });
 
-// Tap a ready route and check payment modal fits
+// Tap a ready route and check inline tray payment fits
 const route = await page.$('.route.is-ready');
 if (route) {
   await route.evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   await wait(450);
   await page.screenshot({ path: '/tmp/opencode/ttr-mobile-payment.png' });
 }
-const modalMetrics = await page.evaluate(() => {
-  const sheet = document.querySelector('.sheet');
-  return sheet
+const payMetrics = await page.evaluate(() => {
+  const panel = document.querySelector('.pay-panel');
+  const confirm = document.querySelector('[data-action="payment-confirm"]');
+  return panel
     ? {
-        rect: sheet.getBoundingClientRect().toJSON(),
-        scrollHeight: sheet.scrollHeight,
-        clientHeight: sheet.clientHeight,
-        footerVisible: Boolean(document.querySelector('.sheet-foot')),
+        modalOpen: Boolean(document.querySelector('.modal')),
+        rect: panel.getBoundingClientRect().toJSON(),
+        confirmVisible: Boolean(confirm),
+        confirmRect: confirm?.getBoundingClientRect().toJSON() ?? null,
+        overflowX: document.documentElement.scrollWidth > window.innerWidth,
       }
     : null;
 });
+if (payMetrics?.modalOpen) failures.push('mobile payment opened a modal');
+if (payMetrics?.overflowX) failures.push('mobile payment overflowed horizontally');
 
-console.log(JSON.stringify({ errors, failures, metrics, narrow, modalMetrics }, null, 2));
+console.log(JSON.stringify({ errors, failures, metrics, narrow, payMetrics }, null, 2));
 await browser.close();
 process.exitCode = errors.length || failures.length ? 1 : 0;

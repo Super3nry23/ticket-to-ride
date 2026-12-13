@@ -6,6 +6,8 @@ import {
   defaultTicketSelection,
   renderGame,
   renderModal,
+  renderTray,
+  resolveTrayPay,
 } from './game-ui.js';
 import { clientGame } from './games.js';
 import { icon } from './icons.js';
@@ -17,8 +19,6 @@ import {
   suggestStationPayment,
   suggestTunnelPayment,
   tunnelAvailableCounts,
-  validatePaymentChoice,
-  validateStationChoice,
   validateTunnelChoice,
 } from './payment.js';
 import { playSound, setSoundVolume, toggleSound, unlockAudio } from './sound.js';
@@ -67,6 +67,7 @@ const ctx = {
   onlineResume: null,
   save: summarizeLocal(savedLocal),
   modal: null,
+  trayPay: null,
   stationMode: false,
   rulesTab: null,
   resultsDismissed: false,
@@ -246,12 +247,40 @@ function randomSeed() {
 
 function modalSignature() {
   if (!ctx.modal) return '';
-  if (ctx.modal.type === 'payment') return `payment:${ctx.modal.routeId}`;
   if (ctx.modal.type === 'tunnel') return `tunnel:${ctx.modal.extraNeeded ?? ''}`;
-  if (ctx.modal.type === 'station') return `station:${ctx.modal.cityId}`;
   if (ctx.modal.type === 'rules') return `rules:${ctx.rulesTab ?? ''}`;
   if (ctx.modal.type === 'tickets') return 'tickets';
   return ctx.modal.type;
+}
+
+function renderTrayOnly(vc) {
+  const trayEl = document.querySelector('.tray');
+  if (!vc || !trayEl) {
+    render();
+    return;
+  }
+  const active = document.activeElement;
+  const focusSelector =
+    active instanceof HTMLElement && trayEl.contains(active)
+      ? focusDescriptor(active)
+      : null;
+  const prevHandScroll = trayEl.querySelector('.hand-row')?.scrollLeft ?? 0;
+  trayEl.outerHTML = renderTray(vc, ctx);
+  const nextTray = document.querySelector('.tray');
+  const nextHand = nextTray?.querySelector('.hand-row');
+  if (nextHand && prevHandScroll > 0) {
+    nextHand.scrollLeft = Math.min(prevHandScroll, nextHand.scrollWidth - nextHand.clientWidth);
+  }
+  if (focusSelector && nextTray) {
+    const target = nextTray.querySelector(focusSelector);
+    if (target instanceof HTMLElement && !target.matches(':disabled')) {
+      target.focus({ preventScroll: true });
+    } else if (active instanceof HTMLElement && active.dataset.card) {
+      nextTray
+        .querySelector(`[data-action="pay-card"][data-card="${CSS.escape(active.dataset.card)}"]`)
+        ?.focus({ preventScroll: true });
+    }
+  }
 }
 
 function renderModalOnly(vc, { forceFocus = false } = {}) {
@@ -280,18 +309,12 @@ function cardsToSelection(cards) {
 function syncModals(vc) {
   if (!vc) {
     if (ctx.modal && !['rules', 'confirm'].includes(ctx.modal.type)) ctx.modal = null;
+    ctx.trayPay = null;
     ctx.stationMode = false;
     return;
   }
   const { view, hidden } = vc;
-  const actorId = view.actingPlayerId ?? null;
 
-  if (
-    ctx.modal?.type === 'payment' &&
-    (view.phase !== 'playing' || !view.canAct || view.drawsThisTurn > 0)
-  ) {
-    ctx.modal = null;
-  }
   if (
     ctx.modal?.type === 'tickets' &&
     !((view.phase === 'setup' || view.phase === 'ticket-choice') && view.canAct)
@@ -299,23 +322,14 @@ function syncModals(vc) {
     ctx.modal = null;
   }
   if (ctx.modal?.type === 'my-tickets' && !view.you) ctx.modal = null;
-  if (
-    ctx.modal?.type === 'station' &&
-    (view.phase !== 'playing' ||
-      !view.canAct ||
-      view.drawsThisTurn > 0 ||
-      ctx.modal.actorId !== actorId ||
-      view.stationCities?.[ctx.modal.cityId])
-  ) {
-    ctx.modal = null;
-  }
 
   if (view.pendingTunnel) {
     ctx.stationMode = false;
+    ctx.trayPay = null;
     if (
       ctx.modal &&
       ctx.modal.type !== 'tunnel' &&
-      ['payment', 'tickets', 'my-tickets', 'station'].includes(ctx.modal.type)
+      ['tickets', 'my-tickets'].includes(ctx.modal.type)
     ) {
       ctx.modal = null;
     }
@@ -345,9 +359,13 @@ function syncModals(vc) {
     ctx.stationMode = false;
   }
 
+  if (ctx.trayPay && !resolveTrayPay(view, vc, ctx)) {
+    ctx.trayPay = null;
+  }
+
   const blocking =
     ctx.modal &&
-    ['rules', 'confirm', 'my-tickets', 'results', 'payment', 'tunnel', 'station'].includes(
+    ['rules', 'confirm', 'my-tickets', 'results', 'tunnel'].includes(
       ctx.modal.type,
     );
 
@@ -417,6 +435,7 @@ function render() {
     ctx.ticketViewIds = [];
     ctx.ticketChoice = null;
     ctx.autoTicket = false;
+    ctx.trayPay = null;
     ctx.stationMode = false;
     motionBaseline = null;
     if (ctx.resultsTimer) {
@@ -623,6 +642,8 @@ function startLocal(form) {
   };
   ctx.screen = 'game';
   ctx.modal = null;
+  ctx.trayPay = null;
+  ctx.stationMode = false;
   ctx.ticketViewIds = [];
   ctx.ticketChoice = null;
   ctx.autoTicket = false;
@@ -647,6 +668,8 @@ function resumeLocal() {
   };
   ctx.screen = 'game';
   ctx.modal = null;
+  ctx.trayPay = null;
+  ctx.stationMode = false;
   ctx.ticketViewIds = [];
   ctx.ticketChoice = null;
   ctx.autoTicket = false;
@@ -977,6 +1000,7 @@ async function dispatchAction(action) {
       return;
     }
     ctx.stationMode = false;
+    ctx.trayPay = null;
     if (action.type === 'KEEP_INITIAL_TICKETS' || action.type === 'KEEP_TICKETS') {
       ctx.autoTicket = game.phase !== 'setup';
     }
@@ -997,14 +1021,14 @@ async function dispatchAction(action) {
       ctx.local.revealed = !ctx.local.privacy;
     } else if (afterActor !== beforeActor) {
       if (justCompleted.length > 0) {
-        if (['payment', 'tickets', 'tunnel', 'station'].includes(ctx.modal?.type)) ctx.modal = null;
+        if (['tickets', 'tunnel'].includes(ctx.modal?.type)) ctx.modal = null;
         saveLocal();
         holdCompletedView(game, actorForAction, afterActor);
         return;
       }
       ctx.local.revealed = !ctx.local.privacy;
     }
-    if (['payment', 'tickets', 'tunnel', 'station'].includes(ctx.modal?.type)) ctx.modal = null;
+    if (['tickets', 'tunnel'].includes(ctx.modal?.type)) ctx.modal = null;
     saveLocal();
     render();
     return;
@@ -1020,7 +1044,8 @@ async function dispatchAction(action) {
       ctx.autoTicket = true;
     }
     ctx.stationMode = false;
-    if (['payment', 'tickets', 'tunnel', 'station'].includes(ctx.modal?.type)) ctx.modal = null;
+    ctx.trayPay = null;
+    if (['tickets', 'tunnel'].includes(ctx.modal?.type)) ctx.modal = null;
     ingestOnlinePayload(payload);
     painted = true;
   } catch (error) {
@@ -1098,78 +1123,102 @@ function handleRouteClick(routeId) {
     toast('Non hai abbastanza carte per questa tratta.', 'error');
     return;
   }
-  playSound('select');
-  openModal({
-    type: 'payment',
+  ctx.stationMode = false;
+  ctx.trayPay = {
+    type: 'route',
     routeId: route.id,
+    actorId: vc.youId,
     selection: defaultPaymentSelection(route, hand),
-  });
+  };
+  playSound('select');
+  render();
 }
 
-function selectedPaymentCards(modal, view) {
-  const route = clientGame(view?.game).routeById(modal.routeId);
-  const hand = view?.you?.hand ?? [];
-  if (!route) return { route: null, hand, cards: [] };
-  const cards = [];
-  for (const [card, count] of Object.entries(modal.selection ?? {})) {
-    for (let index = 0; index < count; index++) cards.push(card);
-  }
-  return { route, hand, cards };
-}
-
-function changePayment(card, delta) {
+function payCardTap(card) {
   const vc = gameContext();
-  if (!vc || ctx.modal?.type !== 'payment') return;
-  const { view } = vc;
-  const route = clientGame(view.game).routeById(ctx.modal.routeId);
-  if (!route) return;
-  const hand = view.you?.hand ?? [];
+  if (!vc || !ctx.trayPay) return;
+  const pay = resolveTrayPay(vc.view, vc, ctx);
+  if (!pay || !pay.eligible(card)) return;
+  const hand = vc.view.you?.hand ?? [];
   const available = hand.filter((entry) => entry === card).length;
-  const selection = { ...ctx.modal.selection };
-  const current = selection[card] ?? 0;
-  const { cards } = selectedPaymentCards(ctx.modal, view);
-  const total = cards.length;
-  const colorMax = Math.max(0, route.length - (route.locoSpaces ?? 0));
+  const selection = { ...pay.selection };
+  const colorMax = Math.max(0, pay.need - pay.locoSpaces);
+  const maxForCard = card === 'locomotive' ? available : Math.min(available, colorMax);
+  const singleColorOnly = pay.kind === 'station' || pay.route?.color === 'grey';
 
-  if (delta > 0) {
-    const max = card === 'locomotive' ? available : Math.min(available, colorMax);
-    if (total >= route.length || current >= max) return;
-    if (route.color === 'grey' && card !== 'locomotive') {
-      for (const other of Object.keys(selection)) {
-        if (other !== 'locomotive' && other !== card) selection[other] = 0;
-      }
+  if (singleColorOnly && card !== 'locomotive') {
+    for (const other of Object.keys(selection)) {
+      if (other !== 'locomotive' && other !== card) delete selection[other];
     }
+  }
+
+  const current = selection[card] ?? 0;
+  if (current >= maxForCard) return;
+  const total = Object.values(selection).reduce((sum, count) => sum + count, 0);
+
+  if (total < pay.need) {
+    selection[card] = current + 1;
+  } else if (card === 'locomotive') {
+    const otherColor = Object.keys(selection).find((key) => key !== 'locomotive' && selection[key] > 0);
+    if (!otherColor) return;
+    selection[otherColor] -= 1;
+    if (selection[otherColor] <= 0) delete selection[otherColor];
+    selection.locomotive = current + 1;
+  } else if ((selection.locomotive ?? 0) > pay.locoSpaces) {
+    selection.locomotive -= 1;
+    if (selection.locomotive <= 0) delete selection.locomotive;
     selection[card] = current + 1;
   } else {
-    selection[card] = Math.max(0, current - 1);
+    return;
   }
-  ctx.modal.selection = selection;
+
+  ctx.trayPay.selection = selection;
   playSound('select');
-  renderModalOnly(vc);
+  renderTrayOnly(vc);
 }
 
-function resetPayment() {
+function payCardDec(card) {
   const vc = gameContext();
-  if (!vc || ctx.modal?.type !== 'payment') return;
-  const route = clientGame(vc.view.game).routeById(ctx.modal.routeId);
-  if (!route) return;
-  ctx.modal.selection = defaultPaymentSelection(route, vc.view.you?.hand ?? []);
+  if (!vc || !ctx.trayPay) return;
+  const pay = resolveTrayPay(vc.view, vc, ctx);
+  if (!pay) return;
+  const selection = { ...pay.selection };
+  const current = selection[card] ?? 0;
+  if (current <= 0) return;
+  if (current === 1) delete selection[card];
+  else selection[card] = current - 1;
+  ctx.trayPay.selection = selection;
   playSound('select');
-  renderModalOnly(vc);
+  renderTrayOnly(vc);
+}
+
+function resetTrayPay() {
+  const vc = gameContext();
+  if (!vc || !ctx.trayPay) return;
+  const pay = resolveTrayPay(vc.view, vc, ctx);
+  if (!pay) return;
+  const hand = vc.view.you?.hand ?? [];
+  ctx.trayPay.selection =
+    pay.kind === 'station'
+      ? cardsToSelection(suggestStationPayment(hand, pay.cost))
+      : defaultPaymentSelection(pay.route, hand);
+  playSound('select');
+  renderTrayOnly(vc);
 }
 
 function confirmPayment() {
   const vc = gameContext();
-  if (!vc || ctx.modal?.type !== 'payment') return;
-  const { route, cards } = selectedPaymentCards(ctx.modal, vc.view);
-  if (!route) return;
-  const validation = validatePaymentChoice(route, vc.view.you?.hand ?? [], cards);
-  if (!validation.ok) {
-    toast(validation.error ?? 'La scelta delle carte non è valida.', 'error');
+  if (!vc || ctx.trayPay?.type !== 'route') return;
+  const pay = resolveTrayPay(vc.view, vc, ctx);
+  if (!pay) return;
+  if (!pay.validation.ok) {
+    toast(pay.validation.error ?? 'La scelta delle carte non è valida.', 'error');
     return;
   }
-  ctx.modal = null;
-  dispatchAction({ type: 'CLAIM_ROUTE', routeId: route.id, cards });
+  const routeId = pay.route.id;
+  const cards = pay.cards;
+  ctx.trayPay = null;
+  dispatchAction({ type: 'CLAIM_ROUTE', routeId, cards });
 }
 
 function toggleStation() {
@@ -1190,6 +1239,7 @@ function toggleStation() {
     render();
     return;
   }
+  ctx.trayPay = null;
   ctx.stationMode = !ctx.stationMode;
   playSound('select');
   render();
@@ -1221,60 +1271,37 @@ function pickStationCity(cityId) {
   }
   const cost = def.rules.stationCosts[def.rules.stationsPerPlayer - me.stationsLeft] ?? 1;
   const hand = view.you?.hand ?? [];
+  const suggested = suggestStationPayment(hand, cost);
+  if (!suggested) {
+    toast(`Ti ${cost === 1 ? 'serve almeno 1 carta' : `servono ${cost} carte dello stesso colore`} per costruire una stazione.`, 'error');
+    ctx.stationMode = false;
+    render();
+    return;
+  }
   ctx.stationMode = false;
-  playSound('select');
-  render();
-  openModal({
+  ctx.trayPay = {
     type: 'station',
     cityId,
     cost,
     actorId: me.id,
-    selection: cardsToSelection(suggestStationPayment(hand, cost)),
-  });
-}
-
-function changeStation(card, delta) {
-  const vc = gameContext();
-  if (!vc || ctx.modal?.type !== 'station') return;
-  const hand = vc.view.you?.hand ?? [];
-  const available = hand.filter((entry) => entry === card).length;
-  const cost = ctx.modal.cost ?? 1;
-  const selection = { ...ctx.modal.selection };
-  const current = selection[card] ?? 0;
-  const total = Object.values(selection).reduce((sum, value) => sum + value, 0);
-
-  if (delta > 0) {
-    if (total >= cost || current >= available) return;
-    if (cost > 1 && card !== 'locomotive') {
-      for (const other of Object.keys(selection)) {
-        if (other !== 'locomotive' && other !== card) selection[other] = 0;
-      }
-    }
-    selection[card] = current + 1;
-  } else {
-    selection[card] = Math.max(0, current - 1);
-  }
-  ctx.modal.selection = selection;
+    selection: cardsToSelection(suggested),
+  };
   playSound('select');
-  renderModalOnly(vc);
+  render();
 }
 
 function confirmStation() {
   const vc = gameContext();
-  if (!vc || ctx.modal?.type !== 'station') return;
-  const hand = vc.view.you?.hand ?? [];
-  const cost = ctx.modal.cost ?? 1;
-  const cards = [];
-  for (const [card, count] of Object.entries(ctx.modal.selection ?? {})) {
-    for (let index = 0; index < count; index++) cards.push(card);
-  }
-  const validation = validateStationChoice(hand, cost, cards);
-  if (!validation.ok) {
-    toast(validation.error ?? 'La scelta delle carte non è valida.', 'error');
+  if (!vc || ctx.trayPay?.type !== 'station') return;
+  const pay = resolveTrayPay(vc.view, vc, ctx);
+  if (!pay) return;
+  if (!pay.validation.ok) {
+    toast(pay.validation.error ?? 'La scelta delle carte non è valida.', 'error');
     return;
   }
-  const cityId = ctx.modal.cityId;
-  ctx.modal = null;
+  const cityId = pay.city.id;
+  const cards = pay.cards;
+  ctx.trayPay = null;
   playSound('keep');
   dispatchAction({ type: 'BUILD_STATION', cityId, cards });
 }
@@ -1595,17 +1622,11 @@ document.addEventListener('click', async (event) => {
     case 'pick-station-city':
       pickStationCity(actionEl.dataset.cityId);
       break;
-    case 'station-inc':
-      changeStation(actionEl.dataset.card, 1);
-      break;
-    case 'station-dec':
-      changeStation(actionEl.dataset.card, -1);
-      break;
     case 'station-confirm':
       confirmStation();
       break;
     case 'station-cancel':
-      ctx.modal = null;
+      ctx.trayPay = null;
       ctx.stationMode = false;
       playSound('select');
       render();
@@ -1666,17 +1687,22 @@ document.addEventListener('click', async (event) => {
     case 'ticket-confirm':
       confirmTickets();
       break;
-    case 'payment-dec':
-      changePayment(actionEl.dataset.card, -1);
+    case 'pay-card':
+      payCardTap(actionEl.dataset.card);
       break;
-    case 'payment-inc':
-      changePayment(actionEl.dataset.card, 1);
+    case 'pay-card-dec':
+      payCardDec(actionEl.dataset.card);
       break;
     case 'payment-auto':
-      resetPayment();
+      resetTrayPay();
       break;
     case 'payment-confirm':
       confirmPayment();
+      break;
+    case 'payment-cancel':
+      ctx.trayPay = null;
+      playSound('select');
+      render();
       break;
     case 'show-results':
       openModal({ type: 'results' });
@@ -1751,6 +1777,10 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     if (ctx.modal) {
       closeModal();
+    } else if (ctx.trayPay) {
+      ctx.trayPay = null;
+      playSound('select');
+      render();
     } else if (ctx.stationMode) {
       ctx.stationMode = false;
       playSound('select');

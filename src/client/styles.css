@@ -4404,6 +4404,10 @@ a {
     border-top: 1px solid rgba(251, 246, 233, 0.08);
   }
 
+  .pay-panel {
+    grid-area: market;
+  }
+
   .tray-market .tray-head {
     display: none;
   }
@@ -5795,13 +5799,52 @@ a {
 
 .city.is-station-pickable .city-halo {
   fill: var(--gold);
-  opacity: 0.15;
+  opacity: 0.22;
 }
 
 .city.is-station-pickable .city-ring {
   stroke: var(--gold);
-  stroke-dasharray: 3 3;
+  stroke-width: 2.6;
+  stroke-dasharray: 3.2 2.8;
   animation: station-pick 1.4s ease-in-out infinite alternate;
+}
+
+.city-station-ghost {
+  pointer-events: none;
+}
+
+.city-station-ghost-ring {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.8;
+  opacity: 0.72;
+}
+
+.city-station-ghost-roof {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.75;
+}
+
+.city.is-station-pickable:hover .city-halo,
+.city.is-station-selected .city-halo {
+  fill: var(--gold);
+  opacity: 0.36;
+}
+
+.city.is-station-pickable:hover .city-station-ghost-ring,
+.city.is-station-pickable:hover .city-station-ghost-roof,
+.city.is-station-selected .city-station-ghost-ring,
+.city.is-station-selected .city-station-ghost-roof {
+  opacity: 1;
+}
+
+.city.is-station-selected .city-ring {
+  stroke: var(--gold);
+  stroke-width: 2.8;
 }
 
 .city-label.is-station-pickable {
@@ -5819,14 +5862,16 @@ a {
   }
 }
 
-.city-station-ring {
-  stroke: #fff8ea;
-  stroke-width: 1.6;
+.city-station {
+  pointer-events: none;
 }
 
-.city-station-core {
-  fill: #fff8ea;
-  opacity: 0.85;
+.city-station-halo {
+  transition: opacity 0.18s ease;
+}
+
+.city.has-station:hover .city-station-halo {
+  opacity: 0.42;
 }
 
 .route.is-station-target .station-target-glow {
@@ -6141,5 +6186,397 @@ a {
 
   .result-stations {
     padding-left: 13px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Pagamento nella fascia inferiore e stazione nella colonna turno
+   -------------------------------------------------------------------------- */
+
+.station-dock {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(215, 232, 229, 0.1);
+}
+
+.station-btn--tray {
+  border-color: rgba(226, 179, 74, 0.4);
+  background: rgba(226, 179, 74, 0.1);
+  color: var(--gold);
+}
+
+.station-btn--tray:hover:not(:disabled) {
+  border-color: rgba(226, 179, 74, 0.72);
+  background: rgba(226, 179, 74, 0.18);
+}
+
+.station-btn--tray b {
+  background: rgba(226, 179, 74, 0.2);
+  color: var(--cream);
+}
+
+.station-dock .station-btn {
+  height: 27px;
+  padding: 0 9px;
+  font-size: 10px;
+}
+
+.station-dock .station-btn:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+}
+
+.station-dock-note {
+  color: rgba(251, 246, 233, 0.44);
+  font-size: 8.5px;
+  line-height: 1.2;
+}
+
+.hand-pay-tag {
+  color: var(--gold);
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: none;
+}
+
+.tray.is-paying .hand-row {
+  padding: 11px 6px 8px 8px;
+}
+
+.hand-card-btn {
+  position: relative;
+  z-index: 2;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.hand-card-btn .card {
+  transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+}
+
+.hand-stack.is-eligible .hand-card-btn:hover .card {
+  transform: translateY(-4px);
+  filter: brightness(1.08);
+}
+
+.hand-stack.is-selected .card {
+  transform: translateY(-6px);
+  outline: 2px solid var(--gold);
+  outline-offset: 1px;
+  box-shadow:
+    0 10px 22px -8px rgba(0, 0, 0, 0.9),
+    0 0 0 4px rgba(226, 179, 74, 0.18);
+}
+
+.hand-stack.is-ineligible {
+  opacity: 0.34;
+  filter: saturate(0.55);
+}
+
+.hand-pick-badge {
+  position: absolute;
+  top: -10px;
+  left: -6px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 1.5px solid #041115;
+  border-radius: 999px;
+  background: var(--gold);
+  color: #1d1607;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.6);
+  pointer-events: none;
+}
+
+.hand-pick-dec {
+  position: absolute;
+  bottom: 3px;
+  left: -6px;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1.5px solid rgba(251, 246, 233, 0.38);
+  border-radius: 999px;
+  background: #0a2027;
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.hand-pick-dec:hover {
+  border-color: var(--coral);
+  background: #3a1614;
+}
+
+.pay-panel {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(226, 179, 74, 0.34);
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(226, 179, 74, 0.08), rgba(226, 179, 74, 0.02)),
+    rgba(4, 17, 21, 0.68);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.pay-panel--station {
+  border-color: rgba(226, 179, 74, 0.45);
+}
+
+.pay-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pay-panel-title {
+  color: var(--gold);
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.pay-panel-close {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(215, 232, 229, 0.08);
+  color: rgba(251, 246, 233, 0.65);
+  cursor: pointer;
+}
+
+.pay-panel-close:hover {
+  background: rgba(215, 232, 229, 0.16);
+  color: var(--cream);
+}
+
+.pay-panel-route {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.pay-panel-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--cream);
+  font-size: 13px;
+}
+
+.pay-panel-name b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pay-panel-name .icon {
+  flex: none;
+  color: rgba(251, 246, 233, 0.5);
+}
+
+.pay-panel--station .pay-panel-name .icon {
+  color: var(--gold);
+}
+
+.pay-panel .route-pill {
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--c) 52%, transparent);
+  background: color-mix(in srgb, var(--c) 24%, rgba(255, 255, 255, 0.05));
+  color: color-mix(in srgb, var(--c) 42%, #fbf6e9);
+}
+
+.pay-panel .route-pill--station {
+  --c: var(--gold);
+  color: #f4d98a;
+}
+
+.pay-panel-mid {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pay-slots {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pay-slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 25px;
+  padding: 2px;
+  border-radius: 5px;
+}
+
+.pay-slot.is-empty {
+  border: 1.5px dashed rgba(251, 246, 233, 0.28);
+  background: rgba(251, 246, 233, 0.03);
+}
+
+.pay-slot.is-loco-req {
+  border-color: rgba(226, 179, 74, 0.6);
+  background: rgba(226, 179, 74, 0.08);
+  color: var(--gold);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.pay-slot.is-filled {
+  border: 1.5px solid #f5eddb;
+  background:
+    radial-gradient(120% 92% at 24% 4%, rgba(255, 255, 255, 0.3), transparent 48%),
+    linear-gradient(158deg, var(--card) 0%, var(--card-deep) 94%);
+  box-shadow: 0 3px 8px -4px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+
+.pay-slot.is-filled:hover {
+  transform: translateY(-1px);
+  border-color: var(--gold);
+}
+
+.pay-slot-wagon {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.pay-slot-x {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #041115;
+  border: 1px solid rgba(251, 246, 233, 0.35);
+  color: var(--cream);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.pay-slot.is-filled:hover .pay-slot-x,
+.pay-slot.is-filled:focus-visible .pay-slot-x {
+  opacity: 1;
+}
+
+.pay-panel-count {
+  margin-left: 3px;
+  color: rgba(251, 246, 233, 0.58);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+.pay-panel-count.is-ok b {
+  color: var(--gold);
+}
+
+.pay-panel-pts {
+  color: var(--gold);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.pay-panel-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pay-panel-rule {
+  color: rgba(251, 246, 233, 0.48);
+  font-size: 9px;
+  line-height: 1.25;
+}
+
+.pay-panel-warn {
+  color: #ff9a8e;
+  font-size: 9px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.pay-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
+
+.btn--sm {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 11px;
+}
+
+.btn--xs {
+  height: 28px;
+  padding: 0 9px;
+  font-size: 10px;
+}
+
+@media (max-width: 760px) {
+  .pay-panel-foot {
+    flex-wrap: wrap;
+  }
+
+  .pay-panel-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .pay-panel-actions .btn--primary {
+    flex: 1;
   }
 }

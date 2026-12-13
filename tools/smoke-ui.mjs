@@ -398,12 +398,16 @@ if (targetRoute) {
   await page.mouse.click(targetPoint.x, targetPoint.y);
   await wait(400);
   report.steps.push({
-    step: 'payment-modal',
-    title: await page.$eval('.sheet-head h2', (el) => el.textContent.trim()).catch(() => null),
-    route: await page.$eval('.pay-route', (el) => el.textContent.replace(/\s+/g, ' ').trim()).catch(() => null),
-    preview: await page.$$eval('.pay-preview i', (els) => els.length).catch(() => null),
-    counts: await page.$$eval('.stepper b', (els) => els.map((el) => el.textContent.trim())).catch(() => null),
+    step: 'payment-tray',
+    modalOpen: Boolean(await page.$('.modal')),
+    title: await page.$eval('.pay-panel-title', (el) => el.textContent.trim()).catch(() => null),
+    route: await page.$eval('.pay-panel-route', (el) => el.textContent.replace(/\s+/g, ' ').trim()).catch(() => null),
+    slots: await page.$$eval('.pay-slot.is-filled', (els) => els.length).catch(() => null),
+    selectedStacks: await page.$$eval('.hand-stack.is-selected', (els) => els.length).catch(() => null),
   });
+  const payStep = report.steps.at(-1);
+  if (payStep.modalOpen) failures.push('payment-tray: opened modal instead of inline tray');
+  if (!payStep.slots || payStep.selectedStacks < 1) failures.push(`payment-tray invalid: ${JSON.stringify(payStep)}`);
   await page.screenshot({ path: '/tmp/opencode/ttr-payment.png' });
   await page.click('[data-action="payment-confirm"]');
   await wait(600);

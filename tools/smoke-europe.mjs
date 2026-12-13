@@ -279,24 +279,26 @@ try {
 
     await page.click('.board-svg .city-label.is-station-pickable');
     await page.waitForSelector('[data-action="station-confirm"]', { timeout: 5000 });
-    const stationModal = await page.evaluate(() => ({
-      title: document.querySelector('.sheet-head h2')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
-      eyebrow: document.querySelector('.sheet-head .eyebrow')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
-      count: document.querySelector('.selection-count b')?.textContent.trim() ?? null,
+    const stationPanel = await page.evaluate(() => ({
+      modal: Boolean(document.querySelector('.modal')),
+      title: document.querySelector('.pay-panel-title')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+      city: document.querySelector('.pay-panel-name')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+      count: document.querySelector('.pay-panel-count b')?.textContent.trim() ?? null,
       confirmDisabled: document.querySelector('[data-action="station-confirm"]')?.disabled ?? null,
       tunnelUi: document.querySelectorAll(
         '[data-action="tunnel-pay"], [data-action="tunnel-abandon"], .tunnel-card, .tunnel-wait',
       ).length,
     }));
-    report.steps.push({ step: 'station-panel', ...stationModal });
-    if (!stationModal.title?.startsWith('Stazione a')) {
-      report.failures.push(`titolo pannello stazione: ${stationModal.title}`);
+    report.steps.push({ step: 'station-panel', ...stationPanel });
+    if (stationPanel.modal) report.failures.push('modale stazione aperta invece della fascia');
+    if (stationPanel.title !== 'Costruisci stazione' || !stationPanel.city) {
+      report.failures.push(`pannello stazione inatteso: ${JSON.stringify(stationPanel)}`);
     }
-    if (stationModal.tunnelUi !== 0) report.failures.push('pannello stazione contaminato dalla galleria');
-    if (stationModal.confirmDisabled !== false) {
-      report.failures.push(`conferma stazione disabilitata: ${stationModal.confirmDisabled}`);
+    if (stationPanel.tunnelUi !== 0) report.failures.push('pannello stazione contaminato dalla galleria');
+    if (stationPanel.confirmDisabled !== false) {
+      report.failures.push(`conferma stazione disabilitata: ${stationPanel.confirmDisabled}`);
     }
-    if (stationModal.confirmDisabled === false) {
+    if (stationPanel.confirmDisabled === false) {
       await page.click('[data-action="station-confirm"]');
       await wait(800);
     }
