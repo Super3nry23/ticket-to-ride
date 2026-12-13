@@ -1,5 +1,7 @@
 import puppeteer from 'puppeteer-core';
 
+const BASE = process.env.TTR_BASE_URL ?? 'http://localhost:3000';
+
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome',
   headless: 'new',
@@ -15,7 +17,7 @@ page.on('console', (msg) => {
 page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-await page.goto('http://localhost:3000/', { waitUntil: 'networkidle0' });
+await page.goto(`${BASE}/`, { waitUntil: 'networkidle0' });
 const swReady = await page.evaluate(async () => {
   if (!('serviceWorker' in navigator)) return { supported: false };
   const registration = await Promise.race([
@@ -64,6 +66,28 @@ await wait(500);
 const veilOffline = Boolean(await page.$('.privacy-veil'));
 await page.screenshot({ path: '/tmp/opencode/ttr-offline-game.png' });
 
+// Anche il tabellone Europa deve caricarsi dalla cache, senza rete.
+await page.reload({ waitUntil: 'domcontentloaded' });
+await wait(600);
+await page.click('[data-action="pick-game"][data-game="europe"]');
+await wait(300);
+await page.click('[data-action="local-setup"]');
+await wait(300);
+const europeInputs = await page.$$('[data-setup-name]');
+for (const [index, name] of ['Enrico', 'Anna'].entries()) {
+  await europeInputs[index].click({ clickCount: 3 });
+  await europeInputs[index].type(name);
+}
+await page.click('form[data-form="start-local"] button[type="submit"]');
+await wait(700);
+const offlineEurope = await page.evaluate(() => ({
+  game: document.querySelector('.board-svg')?.dataset.game ?? null,
+  cities: document.querySelectorAll('.board-svg .city').length,
+  routes: document.querySelectorAll('.board-svg .route').length,
+  heroLoaded: Boolean(document.querySelector('.board-svg')),
+}));
+await page.screenshot({ path: '/tmp/opencode/ttr-offline-europe.png' });
+
 await page.setOfflineMode(false);
-console.log(JSON.stringify({ errors, swReady, cachesBefore, offline, veilOffline }, null, 2));
+console.log(JSON.stringify({ errors, swReady, cachesBefore, offline, veilOffline, offlineEurope }, null, 2));
 await browser.close();

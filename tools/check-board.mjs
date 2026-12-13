@@ -1,5 +1,13 @@
 import puppeteer from 'puppeteer-core';
 
+const requested = process.argv.find((arg) => arg.startsWith('--game='))?.slice('--game='.length) ?? 'usa';
+const gameId = requested === 'europe' ? 'europe' : requested === 'usa' ? 'usa' : null;
+if (!gameId) {
+  console.error(`Gioco sconosciuto: ${requested}. Usa --game=usa o --game=europe.`);
+  process.exit(2);
+}
+const BASE = process.env.TTR_BASE_URL ?? 'http://localhost:3000';
+
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome',
   headless: 'new',
@@ -14,14 +22,17 @@ page.on('console', (message) => {
 });
 page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
 
-await page.goto('http://localhost:3000/?nosw', {
+await page.goto(`${BASE}/?nosw`, {
   waitUntil: 'networkidle0',
   timeout: 60000,
 });
 
-const report = await page.evaluate(async () => {
+const report = await page.evaluate(async (gameId) => {
   const result = {
+    game: gameId,
     error: null,
+    expectedRoutes: 0,
+    expectedLabels: 0,
     routes: 0,
     labels: 0,
     routesMissingLabel: [],
@@ -75,11 +86,18 @@ const report = await page.evaluate(async () => {
 
   try {
     const { renderBoard, mountBoard } = await import('/js/board.js');
+    const { gameById } = await import('/engine/games/index.js');
+    const def = gameById(gameId);
+    result.expectedRoutes = def.routes.length;
+    result.expectedLabels = def.cities.length;
+    const pairRoute = def.routes.find((route) => route.pairId);
+    const plainRoute = def.routes.find((route) => !route.pairId && route.id !== pairRoute.id);
     const view = {
+      game: gameId,
       phase: 'playing',
       canAct: true,
       drawsThisTurn: 0,
-      routes: { r009: 'p1', r004: 'p2' },
+      routes: { [pairRoute.id]: 'p1', [plainRoute.id]: 'p2' },
       players: [
         { id: 'p1', name: 'Enrico', colorId: 'red', trains: 45 },
         { id: 'p2', name: 'Anna', colorId: 'blue', trains: 45 },
@@ -163,7 +181,8 @@ const report = await page.evaluate(async () => {
     if (readySlot) result.readyAnimation = getComputedStyle(readySlot).animationName;
 
     const boardRect = board.getBoundingClientRect();
-    const { CITY_POINTS, CITY_R } = await import('/js/route-geometry.js');
+    const { geometryFor, CITY_R } = await import('/js/route-geometry.js');
+    const { CITY_POINTS } = geometryFor(def);
     const distances = labels.map((label) => {
       const node = CITY_POINTS.get(label.dataset.cityId);
       const box = label.getBBox();
@@ -230,6 +249,7 @@ const report = await page.evaluate(async () => {
 
     // ---------------- Livello biglietti sul tabellone ----------------
     const view2 = {
+      game: gameId,
       phase: 'playing',
       canAct: true,
       drawsThisTurn: 0,
@@ -241,12 +261,13 @@ const report = await page.evaluate(async () => {
       rules: { doubleRoutesClosed: true },
       you: { id: 'p1', hand: [] },
     };
+    const sharedCity = def.cities[0].id;
     const ticketOptions = {
       interactive: false,
       ticketChoice: {
         tickets: [
-          { id: 't01', from: 'new-york', to: 'chicago', points: 21 },
-          { id: 't02', from: 'new-york', to: 'miami', points: 20 },
+          { id: 't01', from: sharedCity, to: def.cities[1].id, points: 21 },
+          { id: 't02', from: sharedCity, to: def.cities[2].id, points: 20 },
         ],
         selected: ['t01'],
       },
@@ -298,12 +319,13 @@ const report = await page.evaluate(async () => {
     result.tLinesAfterRerender = document.querySelectorAll('.ticket-layer .tline').length;
 
     // ---------------- Regressioni da review: X chiusa, focus, tratte pronte ----------------
-    const { ROUTES } = await import('/engine/data.js');
+    const ROUTES = def.routes;
     const ownedPairs = {};
     for (const route of ROUTES) {
       if (route.pairId && route.lane === 0) ownedPairs[route.id] = 'p1';
     }
     const viewPairs = {
+      game: gameId,
       phase: 'playing',
       canAct: true,
       drawsThisTurn: 0,
@@ -358,6 +380,7 @@ const report = await page.evaluate(async () => {
     })();
 
     const trainsView = (trains) => ({
+      game: gameId,
       phase: 'playing',
       canAct: true,
       drawsThisTurn: 0,
@@ -373,25 +396,28 @@ const report = await page.evaluate(async () => {
       trainsView(2),
       { interactive: true },
     )}</div></div></div>`;
-    result.readyWithTwoTrains = Boolean(document.querySelector('[data-route-id="r025"].is-ready'));
+    const probeRoute = def.routes.find((route) => route.color === 'red' && route.length > 2) ?? def.routes[0];
+    result.probeRoute = probeRoute.id;
+    result.readyWithTwoTrains = Boolean(document.querySelector(`[data-route-id="${probeRoute.id}"].is-ready`));
     document.body.innerHTML = `<div class="game"><div class="board-stage"><div class="board-scroll">${renderBoard(
       trainsView(45),
       { interactive: true },
     )}</div></div></div>`;
-    result.readyWithFortyFive = Boolean(document.querySelector('[data-route-id="r025"].is-ready'));
+    result.readyWithFortyFive = Boolean(document.querySelector(`[data-route-id="${probeRoute.id}"].is-ready`));
   } catch (error) {
     result.error = error.stack ?? String(error);
   }
 
   return result;
-});
+}, gameId);
 
 // ---------------- Chrome di gioco: vassoio e carte ----------------
-await page.goto('http://localhost:3000/?nosw', { waitUntil: 'networkidle0' });
-await page.evaluate(async () => {
+await page.goto(`${BASE}/?nosw`, { waitUntil: 'networkidle0' });
+await page.evaluate(async (gameId) => {
   localStorage.clear();
   const { createGame, applyAction } = await import('/engine/game.js');
   const game = createGame({
+    gameId,
     players: [
       { id: 'p1', name: 'Enrico', colorId: 'red' },
       { id: 'p2', name: 'Anna', colorId: 'blue' },
@@ -414,7 +440,7 @@ await page.evaluate(async () => {
     'ttr:local:v1',
     JSON.stringify({ version: 1, savedAt: Date.now(), privacy: false, game }),
   );
-});
+}, gameId);
 await page.reload({ waitUntil: 'networkidle0' });
 if (await page.$('[data-action="resume-local"]')) {
   await page.click('[data-action="resume-local"]');
@@ -492,8 +518,8 @@ await browser.close();
 
 const failed = [];
 if (report.error) failed.push(`evaluate threw: ${report.error}`);
-if (report.routes !== 100) failed.push(`routes=${report.routes}`);
-if (report.labels !== 36) failed.push(`labels=${report.labels}`);
+if (report.routes !== report.expectedRoutes) failed.push(`routes=${report.routes} (attese ${report.expectedRoutes})`);
+if (report.labels !== report.expectedLabels) failed.push(`labels=${report.labels} (attese ${report.expectedLabels})`);
 if (report.boards !== 1) failed.push(`boards=${report.boards}`);
 if (!report.mapFits) failed.push('map overflows the board stage');
 if (report.routesMissingLabel.length) failed.push(`routes missing aria-label: ${report.routesMissingLabel.length}`);
@@ -591,8 +617,8 @@ if (!(labelsOpacity >= 0.99)) failed.push(`labels opacity on remount: ${report.l
 if (report.ownCover.length) failed.push(`labels cover own node: ${JSON.stringify(report.ownCover)}`);
 if (report.closedViolations !== 0) failed.push(`closed X under sibling trains: ${report.closedViolations}`);
 if (!report.focusGroupRule) failed.push('missing .route:focus-visible group rule');
-if (report.readyWithTwoTrains) failed.push('r025 ready with only 2 trains');
-if (!report.readyWithFortyFive) failed.push('r025 not ready with 45 trains');
+if (report.readyWithTwoTrains) failed.push(`${report.probeRoute} ready with only 2 trains`);
+if (!report.readyWithFortyFive) failed.push(`${report.probeRoute} not ready with 45 trains`);
 
 const cardArt = chrome.cardArt ?? {};
 if (!nearColor(chrome.trayBorder, [255, 106, 92])) {

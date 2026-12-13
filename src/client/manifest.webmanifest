@@ -1,7 +1,7 @@
 {
-  "name": "Ticket to Ride — USA",
-  "short_name": "TTR USA",
-  "description": "Il classico ferroviario, giocabile offline e in stanze private.",
+  "name": "Ticket to Ride — USA & Europa",
+  "short_name": "TTR",
+  "description": "Il classico ferroviario con i tabelloni USA ed Europa, giocabile offline e in stanze private.",
   "lang": "it",
   "start_url": "/",
   "scope": "/",

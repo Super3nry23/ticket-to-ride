@@ -580,6 +580,7 @@ function beginLocalSetup() {
   ctx.ticketChoice = null;
   ctx.autoTicket = false;
   ctx.resultsDismissed = false;
+  ctx.setup.gameId = ctx.home.gameId;
   ctx.screen = 'setup';
   render();
 }

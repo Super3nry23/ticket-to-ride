@@ -1,5 +1,7 @@
 import puppeteer from 'puppeteer-core';
 
+const BASE = process.env.TTR_BASE_URL ?? 'http://localhost:3000';
+
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome',
   headless: 'new',
@@ -66,7 +68,7 @@ async function ticketStep() {
   return { minText, tickets, faces, selected, markers, strip, hasModal, mapClear, belowMinDisabled, belowMinCount, confirmEnabledAgain };
 }
 
-await page.goto('http://localhost:3000/?nosw', { waitUntil: 'networkidle0' });
+await page.goto(`${BASE}/?nosw`, { waitUntil: 'networkidle0' });
 await page.evaluate(() => localStorage.clear());
 await page.reload({ waitUntil: 'networkidle0' });
 await page.evaluate(() => document.fonts.ready);
@@ -361,7 +363,7 @@ await page.evaluate(async () => {
     JSON.stringify({ version: 1, savedAt: Date.now(), privacy: false, game }),
   );
 });
-await page.goto('http://localhost:3000/?nosw', { waitUntil: 'networkidle0' });
+await page.goto(`${BASE}/?nosw`, { waitUntil: 'networkidle0' });
 await wait(300);
 await page.click('[data-action="resume-local"]');
 await wait(500);

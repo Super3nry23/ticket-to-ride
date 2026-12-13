@@ -1,5 +1,22 @@
 import puppeteer from 'puppeteer-core';
 
+const requested = process.argv.find((arg) => arg.startsWith('--game='))?.slice('--game='.length) ?? 'usa';
+if (requested !== 'usa') {
+  console.log(
+    JSON.stringify(
+      {
+        requestedGame: requested,
+        game: 'usa',
+        skipped: true,
+        note: 'check-labels verifica il mockup notturno USA: non esiste un equivalente Europa in mockups/. Usa tools/smoke-europe.mjs per il tabellone Europa.',
+      },
+      null,
+      2,
+    ),
+  );
+  process.exit(0);
+}
+
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome',
   headless: 'new',
@@ -11,7 +28,8 @@ const errors = [];
 page.on('console', (message) => {
   if (message.type() === 'error') errors.push(message.text());
 });
-await page.goto('http://localhost:3000/mockups/night-board.html?nosw', {
+const BASE = process.env.TTR_BASE_URL ?? 'http://localhost:3000';
+await page.goto(`${BASE}/mockups/night-board.html?nosw`, {
   waitUntil: 'networkidle0',
   timeout: 60000,
 });

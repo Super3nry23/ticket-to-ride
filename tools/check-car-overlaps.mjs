@@ -1,5 +1,16 @@
-import { ROUTES } from '../src/engine/data.js';
-import { ROUTE_GEOMETRY } from '../src/client/js/route-geometry.js';
+import { gameById } from '../src/engine/games/index.js';
+import { geometryFor } from '../src/client/js/route-geometry.js';
+
+const requested = process.argv.find((arg) => arg.startsWith('--game='))?.slice('--game='.length) ?? 'usa';
+const gameId = requested === 'europe' ? 'europe' : requested === 'usa' ? 'usa' : null;
+if (!gameId) {
+  console.error(`Gioco sconosciuto: ${requested}. Usa --game=usa o --game=europe.`);
+  process.exit(2);
+}
+
+const def = gameById(gameId);
+const geometry = geometryFor(def);
+const ROUTES = def.routes;
 
 function carPolygon(car) {
   const rad = (car.angle * Math.PI) / 180;
@@ -44,7 +55,7 @@ function overlap(a, b) {
 }
 
 const cars = ROUTES.flatMap((route) =>
-  ROUTE_GEOMETRY.get(route.id).cars.map((car) => ({
+  geometry.ROUTE_GEOMETRY.get(route.id).cars.map((car) => ({
     route,
     car,
     poly: carPolygon(car),
@@ -71,7 +82,7 @@ for (let i = 0; i < cars.length; i++) {
 const pairs = new Set(hits.map((hit) => [hit.a, hit.b].sort().join(' | ')));
 console.log(
   JSON.stringify(
-    { totalCars: cars.length, overlaps: hits.length, pairs: pairs.size, hits },
+    { game: gameId, totalCars: cars.length, overlaps: hits.length, pairs: pairs.size, hits },
     null,
     2,
   ),

@@ -1,5 +1,7 @@
 import puppeteer from 'puppeteer-core';
 
+const BASE = process.env.TTR_BASE_URL ?? 'http://localhost:3000';
+
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome',
   headless: 'new',
@@ -15,7 +17,7 @@ page.on('console', (msg) => {
 page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`));
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-await page.goto('http://localhost:3000/?nosw', { waitUntil: 'networkidle0' });
+await page.goto(`${BASE}/?nosw`, { waitUntil: 'networkidle0' });
 await page.evaluate(async () => {
   localStorage.clear();
   const { createGame, applyAction } = await import('/engine/game.js');

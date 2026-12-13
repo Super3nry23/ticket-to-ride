@@ -1,8 +1,9 @@
-# Ticket to Ride — USA (edizione privata)
+# Ticket to Ride — USA & Europa (edizione privata)
 
-Una versione browser **offline-first** di Ticket to Ride USA, pensata per giocare in
-hot-seat sullo stesso dispositivo o in **stanze private** con gli amici. Interfaccia e
-testi in italiano, grafica originale, nessuna pubblicità e nessun account.
+Una versione browser **offline-first** di Ticket to Ride con i tabelloni **USA** ed
+**Europa** sullo stesso motore, pensata per giocare in hot-seat sullo stesso
+dispositivo o in **stanze private** con gli amici. Interfaccia e testi in italiano,
+grafica originale, nessuna pubblicità e nessun account.
 
 > Progetto amatoriale e non commerciale. Ticket to Ride è un marchio di Days of Wonder:
 > qui non vengono usati materiali, illustrazioni o loghi originali.
@@ -11,8 +12,12 @@ testi in italiano, grafica originale, nessuna pubblicità e nessun account.
 
 - Tabellone USA base completo: 36 città, 100 tratte (78 collegamenti, 22 doppie),
   30 biglietti destinazione e 110 carte treno.
+- Tabellone Europa base completo: 47 città, 101 tratte (con doppie tratte, gallerie e
+  traghetti), 46 biglietti destinazione (6 lunghi + 40 normali) e 110 carte treno.
 - Regole ufficiali dell'edizione classica, incluse doppie tratte, locomotive scoperte,
   ultimo giro completo, percorso più lungo e spareggi.
+- Regole Europa: 3 stazioni a testa (costo 1, 2 o 3 carte, +4 punti per quelle non
+  usate), gallerie con 3 carte rivelate e traghetti con locomotive obbligatorie.
 - Partita locale in hot-seat con salvataggio automatico e ripresa.
 - Stanze online private: si entra con un codice di 5 caratteri, un link d'invito o
   scegliendo una stanza aperta dall'elenco automatico in home.
@@ -21,6 +26,16 @@ testi in italiano, grafica originale, nessuna pubblicità e nessun account.
   biglietti, turni e fine partita, con interruttore audio e volume regolabile
   persistente.
 - PWA: dopo la prima visita il gioco funziona anche senza connessione.
+
+## Scegliere il tabellone
+
+In home, nella colonna di destra, scegli **USA** o **Europa** prima di creare una
+partita locale o una stanza. La scelta si può cambiare anche nella schermata dei
+giocatori, e partite e stanze ricordano il tabellone con cui sono state avviate.
+
+Le espansioni **Europa Allargata**, **Mega Europa**, **Grandi Città** e
+**Magazzini & Depositi** non sono ancora disponibili: in home compaiono come
+*Prossimamente* e il gioco usa solo i mazzi e i tabelloni base.
 
 ## Requisiti
 
@@ -45,7 +60,7 @@ Per cambiare porta: `PORT=8080 npm start`.
 
 ### Partita locale
 
-1. Apri il sito e scegli **Partita locale**.
+1. Apri il sito, scegli **USA** o **Europa** e premi **Partita locale**.
 2. Inserisci i nomi dei giocatori (2–5) e avvia.
 3. Ogni giocatore vede la propria mano solo dopo aver premuto **Sono io** sul velo
    di privacy. Il velo può essere disattivato nelle impostazioni della partita.
@@ -78,18 +93,27 @@ Evita di esporre il server direttamente su Internet senza autenticazione.
 
 - 4 carte treno iniziali a testa; 5 carte scoperte, con rimpiazzo immediato se ci sono
   3 o più locomotive scoperte.
-- 3 biglietti iniziali, se ne tengono almeno 2 (edizione classica).
+- 3 biglietti iniziali, se ne tengono almeno 2 (edizione classica USA). In Europa si
+  parte invece con 1 biglietto lungo e 3 normali, tenendone almeno 2.
 - Pesca biglietti: 3 carte, se ne tiene almeno 1; le altre tornano in fondo al mazzo.
 - La locomotiva scoperta si può prendere solo come prima carta e chiude il turno; una
   locomotiva pescata alla cieca consente la seconda pesca.
 - Occupare una tratta consuma le carte, che vanno nella pila degli scarti.
 - Tratte doppie: in 2–3 giocatori resta aperta una sola tratta; in 4–5 entrambe, ma
   mai allo stesso giocatore.
+- **Stazioni (Europa)**: 3 a testa. La prima costa 1 carta, la seconda 2 e la terza 3
+  (un solo colore, locomotive come jolly). Una stazione può completare una destinazione
+  collegando la città a una rete; quelle non usate valgono +4 punti.
+- **Gallerie (Europa)**: dopo il pagamento base si rivelano 3 carte; ogni carta dello
+  stesso colore o locomotiva aggiunge una carta al costo. Si può rinunciare perdendo il
+  turno.
+- **Traghetti (Europa)**: le locomotive indicate sul tracciato sono obbligatorie e non
+  si possono sostituire con carte colorate.
 - Fine partita quando un giocatore chiude il turno con 2 vagoni o meno: tutti,
   compreso chi ha innescato la fine, giocano un ultimo turno completo.
 - Punteggio finale con biglietti completati/falliti (anche sotto zero), bonus percorso
-  più lungo (+10 a tutti i pari merito) e spareggi: biglietti completati, poi percorso
-  più lungo, poi vittoria condivisa.
+  più lungo (+10 a tutti i pari merito) e spareggi: biglietti completati, poi in Europa
+  il minor numero di stazioni usate, poi percorso più lungo, poi vittoria condivisa.
 
 ## Sviluppo
 
@@ -112,14 +136,36 @@ Il motore è un modulo ES puro, usato sia dal browser sia dal server, quindi le 
 girano in un solo posto. I test E2E richiedono Chrome installato:
 
 ```bash
-node tools/smoke-ui.mjs       # flusso locale completo
-node tools/smoke-online.mjs   # due browser, stanza privata
+node tools/smoke-ui.mjs       # flusso locale completo USA
+node tools/smoke-europe.mjs   # flusso locale completo Europa
+node tools/smoke-online.mjs   # due browser, stanza privata (USA)
+node tools/smoke-online.mjs --game=europe  # stanza privata Europa
 node tools/smoke-mobile.mjs   # layout 390×844
 node tools/smoke-offline.mjs  # service worker e gioco senza rete
 ```
 
+I controlli di geometria accettano `--game=europe` (predefinito: `usa`):
+
+```bash
+node tools/check-board.mjs --game=europe
+node tools/check-band-overlaps.mjs --game=europe
+node tools/check-car-overlaps.mjs --game=europe
+```
+
+`check-labels.mjs` verifica il mockup notturno, che è specifico per gli USA: con
+`--game=europe` lo dichiara nel report e non esegue controlli Europa.
+
 Gli script scrivono screenshot in `/tmp/opencode/`. Per ignorare il service worker
 durante lo sviluppo aggiungi `?nosw` all'indirizzo.
+
+## Dati e artwork
+
+Le plance sono disegnate appositamente per questo progetto: i profili geografici
+dell'Europa derivano da **Natural Earth** (pubblico dominio), mentre gli SVG, le carte,
+le icone e le illustrazioni sono originali. Nessun file grafico, logo o illustrazione di
+Days of Wonder è incluso. I dati di gioco (città, tratte, biglietti) sono trascritti
+dalle regole ufficiali delle edizioni base USA ed Europa e generati in
+`tools/data/`; tutto viene servito dal repository, senza download a runtime.
 
 ## Collaborare
 

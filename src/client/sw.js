@@ -1,4 +1,4 @@
-const CACHE = 'ttr-usa-v21';
+const CACHE = 'ttr-v22';
 const SHELL = [
   '/',
   '/index.html',
@@ -15,7 +15,9 @@ const SHELL = [
   '/js/dom.js',
   '/js/fx.js',
   '/js/game-ui.js',
+  '/js/games.js',
   '/js/icons.js',
+  '/js/map-art-europe.js',
   '/js/map-art.js',
   '/js/motion.js',
   '/js/payment.js',
@@ -26,9 +28,15 @@ const SHELL = [
   '/js/ticket-layer.js',
   '/engine/data.js',
   '/engine/game.js',
+  '/engine/games/europe-data.js',
+  '/engine/games/europe.js',
+  '/engine/games/index.js',
+  '/engine/games/shared.js',
+  '/engine/games/usa.js',
   '/engine/longestPath.js',
   '/engine/random.js',
   '/engine/scoring.js',
+  '/engine/stations.js',
 ];
 
 self.addEventListener('install', (event) => {

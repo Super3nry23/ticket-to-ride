@@ -1,5 +1,16 @@
-import { ROUTES } from '../src/engine/data.js';
-import { ROUTE_GEOMETRY } from '../src/client/js/route-geometry.js';
+import { gameById } from '../src/engine/games/index.js';
+import { geometryFor } from '../src/client/js/route-geometry.js';
+
+const requested = process.argv.find((arg) => arg.startsWith('--game='))?.slice('--game='.length) ?? 'usa';
+const gameId = requested === 'europe' ? 'europe' : requested === 'usa' ? 'usa' : null;
+if (!gameId) {
+  console.error(`Gioco sconosciuto: ${requested}. Usa --game=usa o --game=europe.`);
+  process.exit(2);
+}
+
+const def = gameById(gameId);
+const geometry = geometryFor(def);
+const ROUTES = def.routes;
 
 function pointSegmentDistance(point, a, b) {
   const dx = b.x - a.x;
@@ -20,7 +31,7 @@ function segmentDistance(a, b, c, d) {
 }
 
 const segments = ROUTES.flatMap((route) => {
-  const points = ROUTE_GEOMETRY.get(route.id).bandPoints;
+  const points = geometry.ROUTE_GEOMETRY.get(route.id).bandPoints;
   return points.slice(1).map((point, index) => ({
     route,
     a: points[index],
@@ -55,7 +66,7 @@ for (const hit of hits) {
 
 console.log(
   JSON.stringify(
-    { overlaps: pairs.size, hits: [...pairs.values()].sort((x, y) => x.distance - y.distance) },
+    { game: gameId, overlaps: pairs.size, hits: [...pairs.values()].sort((x, y) => x.distance - y.distance) },
     null,
     2,
   ),

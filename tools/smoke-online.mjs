@@ -1,5 +1,13 @@
 import puppeteer from 'puppeteer-core';
 
+const requested = process.argv.find((arg) => arg.startsWith('--game='))?.slice('--game='.length) ?? 'usa';
+const gameId = requested === 'europe' ? 'europe' : requested === 'usa' ? 'usa' : null;
+if (!gameId) {
+  console.error(`Gioco sconosciuto: ${requested}. Usa --game=usa o --game=europe.`);
+  process.exit(2);
+}
+const BASE = process.env.TTR_BASE_URL ?? 'http://localhost:3000';
+
 const browser = await puppeteer.launch({
   executablePath: '/usr/bin/google-chrome',
   headless: 'new',
@@ -8,7 +16,7 @@ const browser = await puppeteer.launch({
 });
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const report = { errors: [], failures: [], steps: [] };
+const report = { game: gameId, base: BASE, errors: [], failures: [], steps: [] };
 
 async function setupPage(context) {
   const page = await context.newPage();
@@ -56,13 +64,17 @@ const pageB = await setupPage(contextB);
 const pageRooms = await setupPage(contextRooms);
 
 // La home di un amico resta aperta e deve vedere la stanza comparire da sola.
-await pageRooms.goto('http://localhost:3000/?nosw', { waitUntil: 'networkidle0' });
+await pageRooms.goto(`${BASE}/?nosw`, { waitUntil: 'networkidle0' });
 await wait(500);
 
 // Host creates room
-await pageA.goto('http://localhost:3000/?nosw', { waitUntil: 'networkidle0' });
+await pageA.goto(`${BASE}/?nosw`, { waitUntil: 'networkidle0' });
 await pageA.evaluate(() => localStorage.clear());
 await pageA.reload({ waitUntil: 'networkidle0' });
+if (gameId === 'europe') {
+  await pageA.click('[data-action="pick-game"][data-game="europe"]');
+  await wait(350);
+}
 await pageA.type('form[data-form="create-room"] input[name="name"]', 'Enrico');
 await pageA.click('form[data-form="create-room"] button[type="submit"]');
 await waitFor(pageA, '.lobby-code h1');
@@ -91,7 +103,7 @@ await pageRooms.screenshot({ path: '/tmp/opencode/ttr-online-room-list.png' });
 await contextRooms.close();
 
 // Invite link prefill in second context
-await pageB.goto(`http://localhost:3000/?nosw&room=${code}`, { waitUntil: 'networkidle0' });
+await pageB.goto(`${BASE}/?nosw&room=${code}`, { waitUntil: 'networkidle0' });
 report.steps.push({
   step: 'invite-prefill',
   codeValue: await pageB.$eval('form[data-form="join-room"] input[name="code"]', (el) => el.value),
@@ -113,6 +125,13 @@ await pageB.screenshot({ path: '/tmp/opencode/ttr-online-lobby-guest.png' });
 await pageA.click('[data-action="start-online"]');
 await waitFor(pageA, '.board-svg', 12000);
 await waitFor(pageB, '.board-svg', 12000);
+const boards = await pageA.evaluate(() => ({
+  game: document.querySelector('.board-svg')?.dataset.game ?? null,
+  cities: document.querySelectorAll('.board-svg .city').length,
+  routes: document.querySelectorAll('.board-svg .route').length,
+}));
+report.steps.push({ step: 'online-board', ...boards });
+if (boards.game !== gameId) report.failures.push(`tabellone online: ${boards.game} (atteso ${gameId})`);
 
 const ticketsA = [];
 const ticketsB = [];
