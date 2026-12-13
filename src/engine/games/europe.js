@@ -17,7 +17,8 @@ export const EUROPE = {
   label: 'Europa',
   board: { width: 1400, height: 820 },
   // Le tratte partono più vicine alle città per lasciare spazio ai vagoni.
-  geometry: { trim: 20 },
+  // Vagoni a grandezza piena e fan più stretto nel nord affollato.
+  geometry: { trim: 20, carInset: 24, minCarWidth: 23.5, maxFan: 12 },
   cities: CITIES,
   routes: ROUTES,
   tickets: TICKETS,

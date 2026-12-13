@@ -3,19 +3,24 @@ import { USA } from '../../engine/games/usa.js';
 export const CITY_R = 13;
 export const BAND_H = 14;
 export const LANE = 11;
-const TRIM = 23;
-const MIN_CAR_WIDTH = 18;
-const CAR_GAP = 3.2;
-const SPREAD = 18;
-const FAN_ANGLE = 0.95;
-const MAX_FAN = 20;
+const DEFAULTS = {
+  trim: 23,
+  carInset: 0,
+  minCarWidth: 18,
+  carGap: 3.2,
+  spread: 18,
+  fanAngle: 0.95,
+  maxFan: 20,
+  lane: 11,
+  maxCarWidth: 34,
+};
 const CURVE_STEPS = 64;
 
 function angleBetween(from, to) {
   return Math.atan2(to.y - from.y, to.x - from.x);
 }
 
-function spreadRing(entries, trim) {
+function spreadRing(entries, tuning) {
   const count = entries.length;
   if (count < 2) return;
 
@@ -39,7 +44,7 @@ function spreadRing(entries, trim) {
     ordered.push({ entry, angle, offset: 0 });
   }
 
-  const half = (entry) => SPREAD / 2 + (entry.routes.length > 1 ? LANE : 0);
+  const half = (entry) => tuning.spread / 2 + (entry.routes.length > 1 ? tuning.lane : 0);
 
   for (let pass = 0; pass < 10; pass++) {
     let moved = false;
@@ -47,8 +52,8 @@ function spreadRing(entries, trim) {
       const left = ordered[index];
       const right = ordered[index + 1];
       const gap = right.angle - left.angle;
-      if (gap > FAN_ANGLE) continue;
-      const natural = trim * Math.sin(gap) * 0.85;
+      if (gap > tuning.fanAngle) continue;
+      const natural = tuning.trim * Math.sin(gap) * 0.85;
       const required = half(left.entry) + half(right.entry) - natural;
       if (required <= 0) continue;
       const current = right.offset - left.offset;
@@ -62,7 +67,7 @@ function spreadRing(entries, trim) {
   }
 
   for (const item of ordered) {
-    item.entry.offset = Math.max(-MAX_FAN, Math.min(MAX_FAN, item.offset));
+    item.entry.offset = Math.max(-tuning.maxFan, Math.min(tuning.maxFan, item.offset));
   }
 }
 
@@ -158,7 +163,7 @@ export function createGeometry(def) {
   const H = def.board.height;
   // Il tabellone può avvicinare le tratte alle città per guadagnare spazio
   // per i vagoni (l'Europa ne ha bisogno); gli USA mantengono il rifilo storico.
-  const trim = def.geometry?.trim ?? TRIM;
+  const tuning = { ...DEFAULTS, ...def.geometry };
 
   // Le coordinate città sono espresse con la latitudine crescente verso l'alto:
   // in SVG l'asse Y punta in basso, quindi va ribaltato una volta qui.
@@ -194,7 +199,7 @@ export function createGeometry(def) {
     for (const groups of byCity.values()) {
       const entries = [...groups.values()];
       entries.sort((a, b) => a.angle - b.angle);
-      spreadRing(entries, trim);
+      spreadRing(entries, tuning);
       for (const entry of entries) {
         for (const { route, end } of entry.routes) {
           if (!endpointOffsets.has(route.id)) endpointOffsets.set(route.id, {});
@@ -217,13 +222,13 @@ export function createGeometry(def) {
     const dy = Math.sin(startAngle);
     const perp = { x: -dy, y: dx };
 
-    const ax = fromCity.x + dx * trim + perp.x * offsets.a;
-    const ay = fromCity.y + dy * trim + perp.y * offsets.a;
-    const bx = toCity.x + Math.cos(endAngle) * trim - perp.x * offsets.b;
-    const by = toCity.y + Math.sin(endAngle) * trim - perp.y * offsets.b;
+    const ax = fromCity.x + dx * tuning.trim + perp.x * offsets.a;
+    const ay = fromCity.y + dy * tuning.trim + perp.y * offsets.a;
+    const bx = toCity.x + Math.cos(endAngle) * tuning.trim - perp.x * offsets.b;
+    const by = toCity.y + Math.sin(endAngle) * tuning.trim - perp.y * offsets.b;
 
     const chord = Math.hypot(bx - ax, by - ay) || 1;
-    const lane = route.pairId ? (route.lane === 0 ? -LANE : LANE) : 0;
+    const lane = route.pairId ? (route.lane === 0 ? -tuning.lane : tuning.lane) : 0;
     // Alcune tratte (es. il traghetto Palermo–Smirne) curvano per seguire il
     // mare ed evitare le città che la linea retta attraverserebbe.
     const bend = route.bend ?? 0;
@@ -243,15 +248,27 @@ export function createGeometry(def) {
 
     const samples = sampleCurve(p0, p1, p2, p3);
     const usable = samples[samples.length - 1].length;
-    const carWidth = Math.max(
-      MIN_CAR_WIDTH,
-      Math.min(34, (usable - (route.length - 1) * CAR_GAP) / route.length),
+    // L'inset allarga i margini ai due capi della tratta. Se la tratta è corta
+    // si riduce prima l'inset, poi (solo se serve) la larghezza dei vagoni.
+    const inset = Math.min(
+      tuning.carInset,
+      Math.max(
+        0,
+        (usable - route.length * tuning.minCarWidth - (route.length - 1) * tuning.carGap) / 2,
+      ),
     );
-    const total = route.length * carWidth + (route.length - 1) * CAR_GAP;
-    const lead = (usable - total) / 2;
+    const carWidth = Math.max(
+      tuning.minCarWidth,
+      Math.min(
+        tuning.maxCarWidth,
+        (usable - 2 * inset - (route.length - 1) * tuning.carGap) / route.length,
+      ),
+    );
+    const total = route.length * carWidth + (route.length - 1) * tuning.carGap;
+    const lead = (usable - 2 * inset - total) / 2;
     const cars = [];
     for (let index = 0; index < route.length; index++) {
-      const along = lead + carWidth / 2 + index * (carWidth + CAR_GAP);
+      const along = inset + lead + carWidth / 2 + index * (carWidth + tuning.carGap);
       const car = pointAtLength(samples, along, p0, p1, p2, p3);
       cars.push({ ...car, width: carWidth, height: BAND_H });
     }
