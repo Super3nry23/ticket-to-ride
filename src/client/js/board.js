@@ -289,6 +289,7 @@ function renderRoute(view, route, options, def, geometry, siblings) {
     status.affordable &&
     (!me || me.trains >= route.length);
   const classes = ['route', `route--${route.color}`, `is-${status.state}`];
+  if (route.pairId) classes.push('route--double');
   if (status.free && status.affordable) classes.push('is-affordable');
   if (ready) classes.push('is-ready');
   if (options.selectedRouteId === route.id) classes.push('is-selected');

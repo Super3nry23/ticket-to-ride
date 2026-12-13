@@ -2260,6 +2260,17 @@ a {
   pointer-events: stroke;
 }
 
+/* Solo la pista trasparente riceve i clic: le decorazioni non devono coprire
+   le tratte vicine. Le corsie doppie sono più vicine, quindi usano un'area
+   più stretta per restare entrambe cliccabili. */
+.route > *:not(.route-hit) {
+  pointer-events: none;
+}
+
+.route--double .route-hit {
+  stroke-width: 20;
+}
+
 .route {
   cursor: default;
 }
@@ -2339,6 +2350,16 @@ a {
   }
 }
 
+/* Le città sono disegnate sopra le tratte: non devono intercettare i clic
+   se non quando si sceglie dove costruire una stazione. */
+.cities {
+  pointer-events: none;
+}
+
+.city.is-station-pickable {
+  pointer-events: auto;
+}
+
 .city-halo {
   fill: #d9e8e5;
   opacity: 0.055;
@@ -2370,6 +2391,7 @@ a {
 .city-labels {
   opacity: 0;
   transition: opacity 0.18s ease;
+  pointer-events: none;
 }
 
 .city-labels.is-placed {
@@ -5727,6 +5749,7 @@ a {
 .city-label.is-station-pickable {
   cursor: pointer;
   fill: #f4d98a;
+  pointer-events: auto;
 }
 
 @keyframes station-pick {
