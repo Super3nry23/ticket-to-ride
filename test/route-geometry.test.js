@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BOARD, CITIES, ROUTES } from '../src/engine/data.js';
 import { EUROPE } from '../src/engine/games/europe.js';
+import { USA } from '../src/engine/games/usa.js';
 import {
   CITY_POINTS,
   CITY_R,
@@ -120,6 +121,35 @@ test('la geometria Europa copre tutte le tratte e resta nei limiti', () => {
       assert.ok(car.y >= 0 && car.y <= 820);
     }
   }
+});
+
+test('la banda di ogni tratta segue il percorso dei vagoni', () => {
+  const violations = [];
+  for (const def of [USA, EUROPE]) {
+    const geometry = geometryFor(def);
+    for (const route of def.routes) {
+      const geo = geometry.ROUTE_GEOMETRY.get(route.id);
+      let worst = 0;
+      for (const car of geo.cars) {
+        let distance = Infinity;
+        for (let index = 1; index < geo.bandPoints.length; index++) {
+          distance = Math.min(
+            distance,
+            pointSegmentDistance(car, geo.bandPoints[index - 1], geo.bandPoints[index]),
+          );
+        }
+        worst = Math.max(worst, distance);
+      }
+      if (worst > 1) {
+        violations.push({
+          game: def.id,
+          route: route.id,
+          distance: Math.round(worst * 10) / 10,
+        });
+      }
+    }
+  }
+  assert.deepEqual(violations, []);
 });
 
 test('nessuna tratta attraversa il nodo di una città estranea', () => {

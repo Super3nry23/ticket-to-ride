@@ -191,7 +191,7 @@ function roomPayload(room, viewer) {
   return lobbyView(room, viewer);
 }
 
-async function serveFile(response, root, relativePath, { immutable = false } = {}) {
+async function serveFile(response, root, relativePath) {
   const safeRelative = decodeURIComponent(relativePath).replace(/\\/g, '/');
   if (safeRelative.includes('\0')) throw httpError(404, 'File non trovato.');
   const filePath = path.resolve(root, `.${safeRelative.startsWith('/') ? '' : '/'}${safeRelative}`);
@@ -210,7 +210,7 @@ async function serveFile(response, root, relativePath, { immutable = false } = {
   response.writeHead(200, {
     'content-type': MIME_TYPES[path.extname(filePath).toLowerCase()] ?? 'application/octet-stream',
     'content-length': data.length,
-    'cache-control': immutable ? 'public, max-age=3600' : 'no-cache',
+    'cache-control': 'no-cache',
   });
   response.end(data);
 }
@@ -382,9 +382,7 @@ export function createApp({
       }
 
       if (url.pathname.startsWith('/engine/')) {
-        await serveFile(response, ENGINE_DIR, url.pathname.slice('/engine'.length), {
-          immutable: true,
-        });
+        await serveFile(response, ENGINE_DIR, url.pathname.slice('/engine'.length));
         return;
       }
 

@@ -1,4 +1,4 @@
-const CACHE = 'ttr-v26';
+const CACHE = 'ttr-v29';
 const SHELL = [
   '/',
   '/index.html',
@@ -43,7 +43,9 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
+      // `cache: 'reload'` salta la cache HTTP: così un aggiornamento dei dati
+      // non resta bloccato da una vecchia risposta marcata "immutabile".
+      .then((cache) => Promise.all(SHELL.map((url) => cache.add(new Request(url, { cache: 'reload' })))))
       .then(() => self.skipWaiting()),
   );
 });

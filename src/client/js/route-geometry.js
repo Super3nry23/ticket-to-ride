@@ -149,7 +149,7 @@ function subCurve(p0, p1, p2, p3, t0, t1) {
   const end = lerp(s0, s1, u);
   return [
     start,
-    ...(u >= 1 ? [right[1], right[2], right[3]] : [s0, s1, end]),
+    ...(u >= 1 ? [right[1], right[2], right[3]] : [r0, s0, end]),
   ];
 }
 

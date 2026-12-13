@@ -1863,6 +1863,21 @@ function boot() {
 boot();
 
 if ('serviceWorker' in navigator) {
+  // Se un service worker aggiornato prende il controllo (per esempio dopo un
+  // deploy con dati di gioco nuovi), ricarica una volta sola: altrimenti la
+  // pagina resta sulla versione vecchia finché non si ricarica a mano.
+  let firstControl = !navigator.serviceWorker.controller;
+  let refreshing = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // La prima presa di controllo è l'installazione iniziale: niente ricarica.
+    if (firstControl) {
+      firstControl = false;
+      return;
+    }
+    if (refreshing) return;
+    refreshing = true;
+    location.reload();
+  });
   window.addEventListener('load', () => {
     const disabled = new URLSearchParams(location.search).has('nosw');
     if (disabled) return;

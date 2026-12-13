@@ -55,6 +55,14 @@ test('la pagina statica viene servita e il path traversal è bloccato', async ()
   assert.equal(attack.status, 404);
 });
 
+test('i file del motore non vengono mai serviti come immutabili', async () => {
+  // La cache "immutabile" di un'ora ha già nascosto un aggiornamento dei dati
+  // di gioco: i file del motore devono essere sempre rivalidati.
+  const response = await fetch(base + '/engine/games/europe-data.js');
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-cache');
+});
+
 test('creare una stanza restituisce codice, id e token senza esporli agli altri', async () => {
   const room = await createRoom();
   assert.equal(room.code.length, 5);
