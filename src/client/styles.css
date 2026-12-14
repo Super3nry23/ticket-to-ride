@@ -6617,6 +6617,109 @@ a {
   border-color: rgba(226, 179, 74, 0.45);
 }
 
+.pay-panel--tunnel {
+  border-color: rgba(226, 179, 74, 0.5);
+  background:
+    linear-gradient(180deg, rgba(226, 179, 74, 0.12), rgba(226, 179, 74, 0.03)),
+    rgba(4, 17, 21, 0.72);
+}
+
+.pay-panel-reserved {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 9.5px;
+  line-height: 1.35;
+}
+
+.pay-panel-reserved b {
+  color: var(--cream);
+}
+
+.pay-panel-reserved .icon {
+  flex: none;
+  color: var(--gold);
+}
+
+.tunnel-status-count {
+  color: var(--ink-3);
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.tunnel-status-count b {
+  color: var(--gold);
+  font-size: 13px;
+}
+
+.tunnel-segments {
+  display: flex;
+  gap: 5px;
+}
+
+.tunnel-seg {
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(215, 232, 229, 0.14);
+  transition: background 0.3s ease, box-shadow 0.3s ease;
+}
+
+.tunnel-seg.is-on {
+  background: var(--gold);
+  box-shadow: 0 0 8px rgba(226, 179, 74, 0.6);
+}
+
+.tunnel-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tunnel-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.5;
+}
+
+.tunnel-status-row.is-open {
+  opacity: 1;
+}
+
+.tunnel-status-row .mini-card.is-hidden {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 40px;
+  border: 1px dashed rgba(215, 232, 229, 0.25);
+  border-radius: 5px;
+  background: rgba(215, 232, 229, 0.05);
+  color: rgba(215, 232, 229, 0.4);
+}
+
+.tunnel-status-tag {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.tunnel-status-tag.is-bonus {
+  background: rgba(226, 179, 74, 0.9);
+  color: #1a1206;
+}
+
+.tunnel-status-tag.is-lost {
+  background: rgba(122, 138, 140, 0.8);
+  color: #0a1416;
+}
+
 .pay-panel-head {
   display: flex;
   align-items: center;

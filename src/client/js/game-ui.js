@@ -12,6 +12,8 @@ import { icon } from './icons.js';
 import { getSoundVolume, isSoundEnabled } from './sound.js';
 import {
   suggestPayment,
+  suggestTunnelPayment,
+  tunnelAvailableCounts,
   tunnelCardTypes,
   validatePaymentChoice,
   validateStationChoice,
@@ -79,6 +81,30 @@ export function resolveTrayPay(view, vc, ctx) {
   const hand = view.you.hand ?? [];
   const selection = pay.selection ?? {};
   const cards = selectionCards(selection);
+
+  if (pay.type === 'tunnel') {
+    // Durante la rivelazione la galleria non è ancora pagabile.
+    if (ctx.tunnelReveal && !ctx.tunnelReveal.done) return null;
+    const pending = view.pendingTunnel;
+    if (!pending) return null;
+    const route = def.routeById(pending.routeId);
+    if (!route) return null;
+    const available = tunnelAvailableCounts(pending, hand);
+    const eligible = (card) =>
+      (available[card] ?? 0) > 0 && (pending.baseColor === card || card === 'locomotive');
+    return {
+      kind: 'tunnel',
+      pending,
+      route,
+      need: pending.extraNeeded,
+      locoSpaces: 0,
+      selection,
+      cards,
+      available,
+      validation: validateTunnelChoice(pending, hand, cards),
+      eligible,
+    };
+  }
 
   if (pay.type === 'route') {
     const route = def.routeById(pay.routeId);
@@ -184,7 +210,13 @@ function actorHint(view, vc, ctx, pay) {
     return actor ? `In attesa di ${actor.name}…` : 'In attesa del prossimo turno.';
   }
   if (pay?.kind === 'station') return 'Tocca le carte per costruire la stazione.';
+  if (pay?.kind === 'tunnel') return 'Tocca le carte extra per completare la galleria.';
   if (pay?.kind === 'route') return 'Tocca le carte per occupare la tratta.';
+  if (view.pendingTunnel) {
+    return ctx?.tunnelReveal && !ctx.tunnelReveal.done
+      ? 'La galleria sta rivelando le carte.'
+      : 'Scegli le carte extra o rinuncia.';
+  }
   if (ctx?.stationMode) return 'Tocca una città libera sulla mappa.';
   if (view.drawsThisTurn === 1) return 'Hai pescato una carta: pescane ancora una.';
   return 'Pesca 2 carte, pesca biglietti o occupa una tratta.';
@@ -404,7 +436,7 @@ function faceUpCards(view, vc) {
 
 function stationDock(view, ctx, me, def) {
   if (!def.rules.stations || view.phase !== 'playing' || !me) return '';
-  const canUse = view.canAct && view.drawsThisTurn === 0 && me.stationsLeft > 0;
+  const canUse = view.canAct && view.drawsThisTurn === 0 && me.stationsLeft > 0 && !view.pendingTunnel;
   const active = Boolean(ctx.stationMode && canUse);
   const nextCost =
     me.stationsLeft > 0
@@ -443,12 +475,63 @@ function stationDock(view, ctx, me, def) {
   </div>`;
 }
 
+function tunnelStatusPanel(view, ctx) {
+  const pending = view.pendingTunnel;
+  const def = defOf(view);
+  const route = def.routeById(pending.routeId);
+  const reveal = ctx?.tunnelReveal;
+  const shown = reveal?.shown ?? 0;
+  const revealed = pending.revealed ?? [];
+  const baseLabel =
+    pending.baseColor === 'locomotive'
+      ? 'locomotive'
+      : (COLOR_NAMES[pending.baseColor] ?? pending.baseColor).toLowerCase();
+  const segments = [0, 1, 2]
+    .map((index) => `<span class="tunnel-seg ${index < shown ? 'is-on' : ''}"></span>`)
+    .join('');
+  const rows = [0, 1, 2]
+    .map((index) => {
+      const card = revealed[index];
+      const open = index < shown && card;
+      const bonus = card === pending.baseColor || card === 'locomotive';
+      return `<div class="tunnel-status-row ${open ? 'is-open' : ''}">
+        <span class="mini-card ${open ? '' : 'is-hidden'}" style="--c:${open ? COLOR_HEX[card] : ''}">${open ? wagonSvg(card, { className: 'mini-wagon' }) : icon('cards', 14)}</span>
+        <span class="pay-name">${open ? esc(cardLabel(card)) : `Carta ${index + 1}`}</span>
+        ${open ? `<span class="tunnel-status-tag ${bonus ? 'is-bonus' : 'is-lost'}">${bonus ? '+1' : 'scartata'}</span>` : ''}
+      </div>`;
+    })
+    .join('');
+  const actor = playerOf(view, pending.playerId);
+  const waitNote = view.canAct
+    ? ''
+    : `<p class="pay-panel-reserved">${icon('clock', 12)} In attesa di ${esc(actor?.name ?? 'un giocatore')}…</p>`;
+  return `<aside class="pay-panel pay-panel--tunnel pay-panel--reveal tunnel-status" aria-label="Galleria in rivelazione">
+    <div class="pay-panel-head">
+      <span class="pay-panel-title">Galleria</span>
+      <span class="tunnel-status-count"><b>${shown}</b>/3</span>
+    </div>
+    <div class="pay-panel-route">
+      <span class="pay-panel-name"><b>${esc(cityName(view, route?.a))}</b> ${icon('arrowRight', 13)} <b>${esc(cityName(view, route?.b))}</b></span>
+      <span class="route-pill" style="--c:${COLOR_HEX[route?.color] ?? ''}">Galleria · ${route?.length ?? ''}</span>
+    </div>
+    <div class="tunnel-segments">${segments}</div>
+    <div class="pay-list tunnel-status-list">${rows}</div>
+    <p class="pay-panel-reserved">${icon('info', 12)} Servono carte ${esc(baseLabel)} o locomotive per completare.</p>
+    ${waitNote}
+  </aside>`;
+}
+
 function payPanel(view, pay) {
   const isStation = pay.kind === 'station';
-  const cancelAction = isStation ? 'station-cancel' : 'payment-cancel';
-  const confirmAction = isStation ? 'station-confirm' : 'payment-confirm';
-  const confirmLabel = isStation ? 'Costruisci stazione' : 'Occupa la tratta';
-  const title = isStation ? 'Costruisci stazione' : 'Paga la tratta';
+  const isTunnel = pay.kind === 'tunnel';
+  const cancelAction = isStation ? 'station-cancel' : isTunnel ? 'tunnel-abandon' : 'payment-cancel';
+  const confirmAction = isStation ? 'station-confirm' : isTunnel ? 'tunnel-pay' : 'payment-confirm';
+  const confirmLabel = isStation
+    ? 'Costruisci stazione'
+    : isTunnel
+      ? `Conquista la galleria`
+      : 'Occupa la tratta';
+  const title = isStation ? 'Costruisci stazione' : isTunnel ? 'Completa la galleria' : 'Paga la tratta';
 
   const route = pay.route;
   const colorLabel = route
@@ -493,28 +576,50 @@ function payPanel(view, pay) {
     ? pay.need > 1
       ? '1 colore + locomotive'
       : 'Qualsiasi carta'
-    : pay.locoSpaces >= pay.need
-      ? 'Solo locomotive'
-      : route.color === 'grey'
-        ? pay.locoSpaces > 0
-          ? '1 colore + loco obbligatorie'
-          : '1 colore + locomotive'
-        : `Carte ${colorLabel.toLowerCase()} o loco`;
-  const tunnelSuffix = route?.type === 'tunnel' ? ' · Galleria (+3 carte)' : '';
-  const showWarn = !pay.validation.ok && pay.cards.length > 0 && (pay.cards.length === pay.need || missingLocos > 0);
+    : isTunnel
+      ? pay.pending.baseColor === 'locomotive'
+        ? 'Solo locomotive'
+        : `Carte ${colorLabel.toLowerCase()} o locomotive`
+      : pay.locoSpaces >= pay.need
+        ? 'Solo locomotive'
+        : route.color === 'grey'
+          ? pay.locoSpaces > 0
+            ? '1 colore + loco obbligatorie'
+            : '1 colore + locomotive'
+          : `Carte ${colorLabel.toLowerCase()} o loco`;
+  const tunnelSuffix = !isTunnel && route?.type === 'tunnel' ? ' · Galleria (+3 carte)' : '';
+  const canComplete = pay.validation.ok;
+  const showWarn = !canComplete && (isTunnel || (pay.cards.length > 0 && (pay.cards.length === pay.need || missingLocos > 0)));
+  const warnText = isTunnel && !pay.validation.ok && pay.cards.length < pay.need
+    ? 'Non hai abbastanza carte per completare la galleria.'
+    : pay.validation.error;
   const footNote = showWarn
-    ? `<span class="pay-panel-warn">${esc(pay.validation.error)}</span>`
+    ? `<span class="pay-panel-warn">${esc(warnText)}</span>`
     : `<span class="pay-panel-rule">${esc(ruleText + tunnelSuffix)}</span>`;
   const rightStat = isStation
     ? `${pay.need} ${plural(pay.need, 'carta', 'carte')}`
     : `+${ROUTE_POINTS[pay.need]} ${plural(ROUTE_POINTS[pay.need], 'punto', 'punti')}`;
 
-  return `<aside class="pay-panel ${isStation ? 'pay-panel--station' : ''}" aria-label="${title}">
+  const baseSummary = isTunnel
+    ? (() => {
+        const counts = new Map();
+        for (const card of pay.pending.baseCards ?? []) {
+          counts.set(card, (counts.get(card) ?? 0) + 1);
+        }
+        return [...counts.entries()].map(([card, count]) => `${count} ${cardLabel(card)}`).join(', ');
+      })()
+    : '';
+  const reservedNote = baseSummary
+    ? `<p class="pay-panel-reserved">${icon('lock', 12)} Carte base già impegnate: <b>${esc(baseSummary)}</b></p>`
+    : '';
+
+  return `<aside class="pay-panel ${isStation ? 'pay-panel--station' : ''} ${isTunnel ? 'pay-panel--tunnel' : ''}" aria-label="${title}">
     <div class="pay-panel-head">
       <span class="pay-panel-title">${title}</span>
-      <button type="button" class="pay-panel-close" data-action="${cancelAction}" aria-label="Annulla">${icon('close', 14)}</button>
+      ${isTunnel ? '' : `<button type="button" class="pay-panel-close" data-action="${cancelAction}" aria-label="Annulla">${icon('close', 14)}</button>`}
     </div>
     <div class="pay-panel-route">${headerRoute}</div>
+    ${reservedNote}
     <div class="pay-panel-mid">
       <div class="pay-slots">
         ${slots.join('')}
@@ -526,8 +631,8 @@ function payPanel(view, pay) {
       ${footNote}
       <div class="pay-panel-actions">
         <button type="button" class="btn btn--quiet btn--xs" data-action="payment-auto" title="Ripristina la combinazione consigliata">Auto</button>
-        <button type="button" class="btn btn--quiet btn--xs" data-action="${cancelAction}">Annulla</button>
-        <button type="button" class="btn btn--primary btn--sm" data-action="${confirmAction}" ${pay.validation.ok ? '' : 'disabled'}>${confirmLabel}</button>
+        <button type="button" class="btn btn--quiet btn--xs" data-action="${cancelAction}">${isTunnel ? 'Rinuncia' : 'Annulla'}</button>
+        <button type="button" class="btn btn--primary btn--sm" data-action="${confirmAction}" ${canComplete ? '' : 'disabled'}>${confirmLabel}</button>
       </div>
     </div>
   </aside>`;
@@ -563,9 +668,10 @@ export function renderTray(vc, ctx) {
   const myTickets = view.you?.tickets ?? [];
   const canAct = view.canAct;
   const canPlay = canAct && view.phase === 'playing';
+  const tunnelPending = Boolean(view.pendingTunnel);
   const secondCard = view.drawsThisTurn === 1;
-  const ticketsBlocked = !canPlay || secondCard;
-  const deckDisabled = !canPlay;
+  const ticketsBlocked = !canPlay || secondCard || tunnelPending;
+  const deckDisabled = !canPlay || tunnelPending;
   const pay = resolveTrayPay(view, vc, ctx);
 
   return `<footer class="tray ${pay ? 'is-paying' : ''}">
@@ -592,7 +698,9 @@ export function renderTray(vc, ctx) {
 
     ${pay
       ? payPanel(view, pay)
-      : `<div class="tray-market">
+      : tunnelPending
+        ? tunnelStatusPanel(view, ctx)
+        : `<div class="tray-market">
           <div class="tray-head">
             <span class="tray-title">Carte scoperte</span>
             <span class="tray-sub">${view.trainDeckCount} nel mazzo · ${view.ticketDeckCount} biglietti</span>
