@@ -1,7 +1,7 @@
 # Gallerie: rivelazione animata sulla tratta — design
 
 Data: 2026-12-13
-Stato: proposta, in attesa di approvazione
+Stato: implementato (2026-12-13) — verificato con la suite completa
 Ramo di lavoro: da creare (`feat/gallerie-rivelazione`), base `main` a `a0e46a5`
 
 ## Intento
