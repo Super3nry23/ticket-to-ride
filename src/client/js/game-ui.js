@@ -14,7 +14,6 @@ import {
   suggestPayment,
   suggestTunnelPayment,
   tunnelAvailableCounts,
-  tunnelCardTypes,
   validatePaymentChoice,
   validateStationChoice,
   validateTunnelChoice,
@@ -914,99 +913,6 @@ function myTicketsModal(ctx, vc) {
   });
 }
 
-function tunnelModal(ctx, vc) {
-  const { view } = vc;
-  const pending = view.pendingTunnel;
-  if (!pending) return '';
-  const def = defOf(view);
-  const route = def.routeById(pending.routeId);
-  if (!route) return '';
-  const actor = playerOf(view, pending.playerId);
-  const hand = view.canAct ? view.you?.hand ?? [] : [];
-  const types = tunnelCardTypes(pending, hand);
-  const selection = ctx.modal.selection ?? {};
-  const cards = [];
-  for (const type of types) {
-    const amount = selection[type.card] ?? 0;
-    for (let index = 0; index < amount; index++) cards.push(type.card);
-  }
-  const validation = validateTunnelChoice(pending, hand, cards);
-  const total = cards.length;
-  const baseLabel =
-    pending.baseColor === 'locomotive'
-      ? 'locomotiva'
-      : (COLOR_NAMES[pending.baseColor] ?? pending.baseColor).toLowerCase();
-  const baseCounts = new Map();
-  for (const card of pending.baseCards ?? []) {
-    baseCounts.set(card, (baseCounts.get(card) ?? 0) + 1);
-  }
-  const baseSummary = [...baseCounts.entries()]
-    .map(([card, count]) => `${count} ${cardLabel(card)}`)
-    .join(', ');
-  const reserved = baseSummary
-    ? `<p class="tunnel-reserved">${icon('lock', 13)}<span>Carte base già impegnate: <b>${esc(baseSummary)}</b>. Il pagamento extra usa solo le carte rimaste.</span></p>`
-    : '';
-  const revealed = pending.revealed
-    .map(
-      (card) => `<span class="mini-card tunnel-card" style="--c:${COLOR_HEX[card]}" title="${esc(cardLabel(card))}">${wagonSvg(card, { className: 'mini-wagon' })}</span>`,
-    )
-    .join('');
-  const rows = types
-    .map(({ card, available }) => {
-      const amount = selection[card] ?? 0;
-      const plusDisabled = total >= pending.extraNeeded || amount >= available;
-      return `<div class="pay-row">
-        <span class="mini-card" style="--c:${COLOR_HEX[card]}">${wagonSvg(card, { className: 'mini-wagon' })}</span>
-        <span class="pay-name">${esc(cardLabel(card))}<small>${available} disponibili</small></span>
-        <div class="stepper">
-          <button class="stepper-btn" data-action="tunnel-dec" data-card="${card}" ${amount === 0 ? 'disabled' : ''} aria-label="Rimuovi ${esc(cardLabel(card))}">${icon('minus', 14)}</button>
-          <b>${amount}</b>
-          <button class="stepper-btn" data-action="tunnel-inc" data-card="${card}" ${plusDisabled ? 'disabled' : ''} aria-label="Aggiungi ${esc(cardLabel(card))}">${icon('plus', 14)}</button>
-        </div>
-      </div>`;
-    })
-    .join('');
-
-  const controls = view.canAct
-    ? `<div class="pay-list">${rows || '<p class="empty-hand">Non hai le carte necessarie per completare la galleria.</p>'}</div>
-       <p class="modal-note">${icon('info', 14)}<span>Servono carte ${baseLabel} o locomotive. Se rinunci, le carte base restano in mano e il turno termina.</span></p>`
-    : `<p class="tunnel-wait">${icon('clock', 16)} In attesa di ${esc(actor?.name ?? 'un giocatore')}…</p>`;
-
-  const body = `<div class="pay-route">
-      <div class="pay-route-main">
-        <span class="route-pill" style="--c:${COLOR_HEX[route.color]}">Galleria</span>
-        <h3>${esc(cityName(view, route.a))} ${icon('arrowRight', 17)} ${esc(cityName(view, route.b))}</h3>
-        <p>${route.length} ${plural(route.length, 'vagone', 'vagoni')} · pagamento base già scelto</p>
-      </div>
-      <div class="tunnel-revealed" aria-label="Carte rivelate dalla galleria">${revealed || '<span class="tunnel-empty">Mazzo esaurito</span>'}</div>
-    </div>
-    <div class="tunnel-cost">
-      <span>Carte rivelate</span>
-      <b>${pending.revealed.length}</b>
-      <span>da pagare in più</span>
-      <strong>${pending.extraNeeded}</strong>
-    </div>
-    ${reserved}
-    ${controls}`;
-
-  const footer = view.canAct
-    ? `<span class="selection-count"><b>${total}</b> / ${pending.extraNeeded} carte ${validation.ok ? icon('check', 14) : ''}</span>
-       <div class="sheet-actions">
-         <button class="btn btn--quiet" data-action="tunnel-abandon">Rinuncia</button>
-         <button class="btn btn--primary" data-action="tunnel-pay" ${validation.ok ? '' : 'disabled'}>Paga ${pending.extraNeeded} ${plural(pending.extraNeeded, 'carta', 'carte')}</button>
-       </div>`
-    : '';
-
-  return modalShell({
-    title: 'Galleria',
-    eyebrow: 'Carte rivelate',
-    body,
-    footer,
-    tone: 'payment',
-    close: false,
-  });
-}
-
 function resultsModal(ctx, vc) {
   const view = vc.view;
   const results = view?.results;
@@ -1276,7 +1182,6 @@ export function renderModal(ctx, vc) {
   if (modal.type === 'rules') return rulesModal(ctx, vc);
   if (modal.type === 'confirm') return confirmModal(ctx);
   if (modal.type === 'tickets') return '';
-  if (modal.type === 'tunnel') return tunnelModal(ctx, vc);
   if (modal.type === 'my-tickets') return myTicketsModal(ctx, vc);
   if (modal.type === 'results') return resultsModal(ctx, vc);
   return '';

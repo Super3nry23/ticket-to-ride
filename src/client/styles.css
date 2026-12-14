@@ -6169,83 +6169,6 @@ a {
   flex: none;
 }
 
-.tunnel-revealed {
-  display: flex;
-  gap: 4px;
-  flex: none;
-}
-
-.tunnel-card {
-  width: 30px;
-  height: 20px;
-}
-
-.tunnel-empty {
-  color: var(--ink-3);
-  font-size: 9px;
-}
-
-.tunnel-cost {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin-bottom: 12px;
-  padding: 8px 11px;
-  border-radius: 9px;
-  background: rgba(226, 179, 74, 0.12);
-  color: var(--ink-3);
-  font-size: 10px;
-}
-
-.tunnel-cost b {
-  color: var(--ink);
-  font-size: 13px;
-}
-
-.tunnel-cost strong {
-  margin-left: auto;
-  color: var(--coral-deep);
-  font-family: var(--font-display);
-  font-size: 20px;
-  font-weight: 600;
-}
-
-.tunnel-wait {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 12px;
-  border-radius: 10px;
-  background: rgba(28, 43, 42, 0.05);
-  color: var(--ink-3);
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.tunnel-reserved {
-  display: flex;
-  align-items: flex-start;
-  gap: 5px;
-  margin: -2px 0 12px;
-  padding: 7px 10px;
-  border-radius: 8px;
-  background: rgba(28, 43, 42, 0.045);
-  color: var(--ink-3);
-  font-size: 9.5px;
-  font-weight: 600;
-  line-height: 1.45;
-}
-
-.tunnel-reserved .icon {
-  margin-top: 1px;
-  flex: none;
-  color: var(--gold-deep);
-}
-
-.tunnel-reserved b {
-  color: var(--ink-2);
-}
-
 .station-route {
   border-color: rgba(226, 179, 74, 0.4);
   background: rgba(226, 179, 74, 0.08);
@@ -6443,11 +6366,6 @@ a {
 @media (max-width: 760px) {
   .game-picker {
     grid-template-columns: 1fr;
-  }
-
-  .tunnel-card {
-    width: 26px;
-    height: 18px;
   }
 
   .result-stations {
