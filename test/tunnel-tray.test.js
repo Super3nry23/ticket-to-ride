@@ -109,3 +109,29 @@ test('chi non agisce vede lo stato ma non i comandi', () => {
   assert.match(html, /tunnel-status/);
   assert.doesNotMatch(html, /data-action="tunnel-pay"/);
 });
+
+test('una galleria grigia usa il colore base e la lunghezza della tratta', () => {
+  const state = createGame({ gameId: 'europe', players: makePlayers(2), seed: 7, startingPlayer: 0 });
+  completeSetup(state);
+  const p1 = state.players[0];
+  p1.hand = ['blue', 'blue', 'blue', 'blue', 'blue', 'blue', 'blue'];
+  state.trainDeck = ['red', 'red', 'blue'];
+  state.trainDiscard = [];
+  applyAction(state, 'p1', {
+    type: 'CLAIM_ROUTE',
+    routeId: 'e043',
+    cards: ['blue', 'blue', 'blue', 'blue', 'blue', 'blue'],
+  });
+  const view = getView(state, 'p1');
+  assert.equal(view.pendingTunnel.baseColor, 'blue');
+  assert.equal(view.pendingTunnel.extraNeeded, 1);
+  const ctx = {
+    trayPay: { type: 'tunnel', actorId: 'p1', routeId: 'e043', selection: { blue: 1 } },
+    tunnelReveal: { done: true, shown: 3 },
+  };
+  const html = renderTray({ view, hidden: false }, ctx);
+  assert.match(html, /Carte blu o locomotive/);
+  assert.doesNotMatch(html, /grigia/i);
+  assert.match(html, /Galleria · 6/);
+  assert.match(html, /\+15 punti/);
+});

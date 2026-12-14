@@ -49,11 +49,12 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const report = { game: 'europe', base: BASE, errors, failures: [], steps: [], verified: {} };
 const state = pendingTunnelState();
 const saved = JSON.stringify({ version: 1, savedAt: Date.now(), privacy: false, game: state });
+const savedPrivate = JSON.stringify({ version: 1, savedAt: Date.now(), privacy: true, game: state });
 
-async function seedAndResume({ reducedMotion = false } = {}) {
-  await page.evaluateOnNewDocument((payload) => {
-    localStorage.setItem('ttr:local:v1', payload);
-  }, saved);
+async function seedAndResume({ reducedMotion = false, payload = saved } = {}) {
+  await page.evaluateOnNewDocument((value) => {
+    localStorage.setItem('ttr:local:v1', value);
+  }, payload);
   if (reducedMotion) {
     await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   } else {
@@ -144,6 +145,20 @@ try {
   if (reducedWait > 1000) report.failures.push(`movimento ridotto lento: ${reducedWait} ms`);
   if (reduced.title !== 'Completa la galleria') report.failures.push('movimento ridotto: pannello assente');
 
+  // ---------------- Privacy: rivelazione creata a mano nascosta ----------------
+  await seedAndResume({ payload: savedPrivate });
+  await page.waitForSelector('.privacy-veil [data-action="reveal"]', { timeout: 8000 });
+  await page.click('.privacy-veil [data-action="reveal"]');
+  await page.waitForSelector('[data-action="tunnel-pay"]', { timeout: 4000 }).catch(() => {});
+  const privacy = await page.evaluate(() => ({
+    veil: Boolean(document.querySelector('.privacy-veil')),
+    pay: Boolean(document.querySelector('[data-action="tunnel-pay"]')),
+    capsule: Boolean(document.querySelector('.tunnel-capsule')),
+  }));
+  report.steps.push({ step: 'privacy', ...privacy });
+  if (privacy.veil) report.failures.push('velo privacy ancora visibile dopo la rivelazione');
+  if (!privacy.pay) report.failures.push('dopo il velo privacy manca il pannello di pagamento galleria');
+
   report.verified = {
     capsuleDuringReveal: during.capsule === 1 && during.cards === 3,
     noModal: !during.modal,
@@ -152,6 +167,7 @@ try {
     resolved: done.owned,
     reloadRestarts: reload.capsule === 1,
     reducedMotion: reduced.title === 'Completa la galleria',
+    privacyRevealPay: privacy.pay,
   };
 
   await page.screenshot({ path: '/tmp/opencode/ttr-tunnel-smoke.png', fullPage: true });

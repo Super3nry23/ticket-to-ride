@@ -545,12 +545,17 @@ function payPanel(view, pay) {
         ? 'Traghetto'
         : ''
     : '';
+  const baseColorLabel = isTunnel
+    ? pay.pending.baseColor === 'locomotive'
+      ? 'locomotive'
+      : (COLOR_NAMES[pay.pending.baseColor] ?? pay.pending.baseColor).toLowerCase()
+    : '';
 
   const headerRoute = isStation
     ? `<span class="pay-panel-name">${icon('station', 14)} <b>${esc(pay.city.name)}</b></span>
        <span class="route-pill route-pill--station">Stazione · ${pay.need}</span>`
     : `<span class="pay-panel-name"><b>${esc(cityName(view, route.a))}</b> ${icon('arrowRight', 13)} <b>${esc(cityName(view, route.b))}</b></span>
-       <span class="route-pill" style="--c:${COLOR_HEX[route.color]}">${esc(kind || colorLabel)} · ${pay.need}</span>`;
+       <span class="route-pill" style="--c:${COLOR_HEX[route.color]}">${esc(kind || colorLabel)} · ${isTunnel ? route.length : pay.need}</span>`;
 
   const missingLocos = Math.max(0, pay.locoSpaces - (pay.selection.locomotive ?? 0));
   const slots = [];
@@ -578,7 +583,7 @@ function payPanel(view, pay) {
     : isTunnel
       ? pay.pending.baseColor === 'locomotive'
         ? 'Solo locomotive'
-        : `Carte ${colorLabel.toLowerCase()} o locomotive`
+        : `Carte ${baseColorLabel} o locomotive`
       : pay.locoSpaces >= pay.need
         ? 'Solo locomotive'
         : route.color === 'grey'
@@ -597,7 +602,10 @@ function payPanel(view, pay) {
     : `<span class="pay-panel-rule">${esc(ruleText + tunnelSuffix)}</span>`;
   const rightStat = isStation
     ? `${pay.need} ${plural(pay.need, 'carta', 'carte')}`
-    : `+${ROUTE_POINTS[pay.need]} ${plural(ROUTE_POINTS[pay.need], 'punto', 'punti')}`;
+    : (() => {
+        const points = ROUTE_POINTS[isTunnel ? pay.route.length : pay.need];
+        return `+${points} ${plural(points, 'punto', 'punti')}`;
+      })();
 
   const baseSummary = isTunnel
     ? (() => {

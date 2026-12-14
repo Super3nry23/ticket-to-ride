@@ -322,63 +322,67 @@ function syncTunnel(vc) {
     return;
   }
   const key = tunnelRevealKey(vc.view);
-  if (ctx.tunnelReveal?.key === key) return;
+  if (ctx.tunnelReveal?.key !== key) {
+    clearTunnelReveal();
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reveal = {
+      key,
+      routeId: pending.routeId,
+      revealed: [...pending.revealed],
+      extraNeeded: pending.extraNeeded,
+      startedAt: Date.now(),
+      shown: reducedMotion ? 3 : 0,
+      done: false,
+      timers: [],
+    };
+    ctx.tunnelReveal = reveal;
 
-  clearTunnelReveal();
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const reveal = {
-    key,
-    routeId: pending.routeId,
-    revealed: [...pending.revealed],
-    extraNeeded: pending.extraNeeded,
-    startedAt: Date.now(),
-    shown: reducedMotion ? 3 : 0,
-    done: false,
-    timers: [],
-  };
-  ctx.tunnelReveal = reveal;
+    if (reducedMotion) {
+      // Movimento ridotto: le carte sono subito scoperte, la capsula resta
+      // visibile solo un istante prima del pannello di pagamento.
+      reveal.timers.push(
+        setTimeout(() => {
+          if (ctx.tunnelReveal?.key !== key) return;
+          ctx.tunnelReveal.done = true;
+          render();
+        }, TUNNEL_REVEAL.reducedDone),
+      );
+    } else {
+      for (const at of [TUNNEL_REVEAL.first, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step * 2]) {
+        reveal.timers.push(
+          setTimeout(() => {
+            if (ctx.tunnelReveal?.key !== key) return;
+            ctx.tunnelReveal.shown = tunnelShownAt(at);
+            renderTrayOnly(gameContext());
+          }, at),
+        );
+      }
+      reveal.timers.push(
+        setTimeout(() => {
+          if (ctx.tunnelReveal?.key !== key) return;
+          ctx.tunnelReveal.done = true;
+          render();
+        }, TUNNEL_REVEAL.done),
+      );
+    }
+  }
 
+  // Il pannello di pagamento va creato anche quando la mano era nascosta
+  // (privacy): la chiave della rivelazione non cambia, ma il giocatore ora
+  // può agire e deve poter pagare o rinunciare.
   const hand = vc.view.you?.hand ?? [];
   if (vc.view.canAct && !vc.hidden) {
-    ctx.trayPay = {
-      type: 'tunnel',
-      actorId: pending.playerId,
-      routeId: pending.routeId,
-      selection: cardsToSelection(suggestTunnelPayment(pending, hand)),
-    };
+    if (!ctx.trayPay || ctx.trayPay.type !== 'tunnel' || ctx.trayPay.routeId !== pending.routeId) {
+      ctx.trayPay = {
+        type: 'tunnel',
+        actorId: pending.playerId,
+        routeId: pending.routeId,
+        selection: cardsToSelection(suggestTunnelPayment(pending, hand)),
+      };
+    }
   } else {
     ctx.trayPay = null;
   }
-
-  if (reducedMotion) {
-    // Movimento ridotto: le carte sono subito scoperte, la capsula resta
-    // visibile solo un istante prima del pannello di pagamento.
-    reveal.timers.push(
-      setTimeout(() => {
-        if (ctx.tunnelReveal?.key !== key) return;
-        ctx.tunnelReveal.done = true;
-        render();
-      }, TUNNEL_REVEAL.reducedDone),
-    );
-    return;
-  }
-
-  for (const [index, at] of [TUNNEL_REVEAL.first, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step * 2].entries()) {
-    reveal.timers.push(
-      setTimeout(() => {
-        if (ctx.tunnelReveal?.key !== key) return;
-        ctx.tunnelReveal.shown = tunnelShownAt(at);
-        renderTrayOnly(gameContext());
-      }, at),
-    );
-  }
-  reveal.timers.push(
-    setTimeout(() => {
-      if (ctx.tunnelReveal?.key !== key) return;
-      ctx.tunnelReveal.done = true;
-      render();
-    }, TUNNEL_REVEAL.done),
-  );
 }
 
 function syncModals(vc) {
