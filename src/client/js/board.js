@@ -5,6 +5,7 @@ import {
 import { clientGame } from './games.js';
 import { suggestPayment } from './payment.js';
 import { esc } from './dom.js';
+import { cardArtMarkup, cardBackSvg } from './card-art.js';
 import {
   BAND_H,
   CITY_R,
@@ -38,6 +39,28 @@ const ROUTE_FILL = {
 
 const SIBLINGS = new Map();
 const LOCO_FILL = 'url(#locoRainbow)';
+
+// Colori delle carte, per la capsula della galleria. Allineati a game-ui.js.
+const CARD_HEX = {
+  purple: '#7d4b9e',
+  white: '#efe3c4',
+  blue: '#2f6fb2',
+  yellow: '#e0b528',
+  orange: '#d97932',
+  black: '#343432',
+  red: '#c7443e',
+  green: '#3e8b52',
+  locomotive: '#283633',
+  grey: '#98a39d',
+};
+
+// Capsula della galleria: pannello HTML dentro l'SVG, ancorato alla tratta.
+const CAPSULE = {
+  width: 320,
+  height: 184,
+  gap: 30,
+  clampX: 160,
+};
 
 function siblingsFor(def) {
   let siblings = SIBLINGS.get(def.id);
@@ -486,6 +509,52 @@ const TRAIN_SHADOW = `<filter id="trainShadow" x="-25%" y="-25%" width="150%" he
   <feDropShadow dx="0" dy="1.7" stdDeviation="1.2" flood-color="#000000" flood-opacity=".6"/>
 </filter>`;
 
+function tunnelCardMarkup(card, index, baseColor) {
+  const label = COLOR_NAMES[card] ?? card;
+  const bonus = card === baseColor || card === 'locomotive';
+  return `<div class="tunnel-card" style="--i:${index};--c:${CARD_HEX[card] ?? CARD_HEX.grey}">
+    <div class="tunnel-flip">
+      <div class="tunnel-face tunnel-face--back">${cardBackSvg({ className: 'card-back' })}</div>
+      <div class="tunnel-face tunnel-face--front">
+        <div class="card card--${card}">${cardArtMarkup(card)}<span class="card-name">${esc(label)}</span></div>
+      </div>
+    </div>
+    <span class="tunnel-tag ${bonus ? 'is-bonus' : 'is-lost'}">${bonus ? '+1' : 'scartata'}</span>
+  </div>`;
+}
+
+function renderTunnelCapsule(def, geometry, reveal) {
+  if (!reveal || reveal.done) return '';
+  const route = def.routeById(reveal.routeId);
+  const geo = route ? geometry.ROUTE_GEOMETRY.get(route.id) : null;
+  if (!geo) return '';
+  const mid = geo.bandPoints[Math.floor(geo.bandPoints.length / 2)];
+  const { width, height, gap, clampX } = CAPSULE;
+  const above = mid.y - gap - height >= 12;
+  const panelTop = above ? mid.y - gap - height : mid.y + gap;
+  const x = Math.min(Math.max(mid.x - clampX, 0), Math.max(0, def.board.width - width));
+  const y = Math.min(Math.max(panelTop, 0), Math.max(0, def.board.height - height));
+  const tailY = above ? y + height : y;
+  const from = def.cityById(route.a)?.name ?? route.a;
+  const to = def.cityById(route.b)?.name ?? route.b;
+  const cards = reveal.revealed
+    .map((card, index) => tunnelCardMarkup(card, index, reveal.baseColor))
+    .join('');
+  return `<g class="tunnel-capsule" aria-hidden="true" pointer-events="none">
+    <line class="tunnel-tail" x1="${round(x + width / 2)}" y1="${round(tailY)}" x2="${round(mid.x)}" y2="${round(mid.y)}"/>
+    <foreignObject x="${round(x)}" y="${round(y)}" width="${width}" height="${height}">
+      <div xmlns="http://www.w3.org/1999/xhtml" class="tunnel-capsule-inner">
+        <div class="tunnel-capsule-head">
+          <span class="tunnel-capsule-kicker">Galleria · 3 carte</span>
+          <span class="tunnel-capsule-route">${esc(from)} → ${esc(to)}</span>
+        </div>
+        <div class="tunnel-capsule-cards">${cards}</div>
+        <div class="tunnel-cost">Servono <b>${reveal.extraNeeded}</b> carte in più</div>
+      </div>
+    </foreignObject>
+  </g>`;
+}
+
 export function renderBoard(view, options = {}) {
   const def = clientGame(view.game);
   const geometry = geometryFor(def);
@@ -600,6 +669,7 @@ export function renderBoard(view, options = {}) {
     <g class="cities">${cityNodes}</g>
     ${ticketLayer}
     <g class="city-labels">${cityLabels}</g>
+    ${renderTunnelCapsule(def, geometry, options.tunnelReveal)}
   </svg>`;
 }
 

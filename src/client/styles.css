@@ -6846,3 +6846,198 @@ a {
     flex: 1;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Capsula della galleria: le carte rivelate compaiono sopra la tratta
+   -------------------------------------------------------------------------- */
+
+.board-svg .tunnel-capsule {
+  pointer-events: none;
+}
+
+.board-svg .tunnel-tail {
+  stroke: rgba(226, 179, 74, 0.55);
+  stroke-width: 1.4;
+  stroke-dasharray: 3 5;
+}
+
+.board-svg .tunnel-capsule-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border: 1.5px solid rgba(226, 179, 74, 0.72);
+  border-radius: 12px;
+  background:
+    radial-gradient(120% 90% at 20% 0%, rgba(35, 116, 119, 0.55), transparent 62%),
+    rgba(5, 20, 25, 0.94);
+  box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.85);
+  font-family: var(--font-sans);
+}
+
+.board-svg .tunnel-capsule-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.board-svg .tunnel-capsule-kicker {
+  color: var(--gold, #e2b34a);
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.board-svg .tunnel-capsule-route {
+  overflow: hidden;
+  color: var(--cream, #f5eddb);
+  font-size: 10px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-svg .tunnel-capsule-cards {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  perspective: 700px;
+}
+
+.board-svg .tunnel-card {
+  position: relative;
+  width: 62px;
+  height: 84px;
+  animation: tunnel-deal 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation-delay: calc(var(--i) * 0.24s + 0.12s);
+}
+
+.board-svg .tunnel-flip {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  animation: tunnel-flip 0.5s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 0.24s + 0.3s);
+}
+
+.board-svg .tunnel-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+}
+
+.board-svg .tunnel-face--front {
+  transform: rotateY(180deg);
+}
+
+.board-svg .tunnel-face--front .card {
+  width: 100%;
+  height: 100%;
+}
+
+.board-svg .tunnel-face--back .card-back {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.board-svg .tunnel-tag {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  z-index: 4;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transform: translateX(-50%);
+  animation: tunnel-tag 0.3s ease both;
+  animation-delay: calc(var(--i) * 0.24s + 0.8s);
+}
+
+.board-svg .tunnel-tag.is-bonus {
+  background: rgba(226, 179, 74, 0.92);
+  color: #1a1206;
+}
+
+.board-svg .tunnel-tag.is-lost {
+  background: rgba(122, 138, 140, 0.85);
+  color: #0a1416;
+}
+
+.board-svg .tunnel-cost {
+  margin-top: auto;
+  color: var(--cream, #f5eddb);
+  font-size: 10px;
+  text-align: center;
+  animation: tunnel-cost 0.4s ease both;
+  animation-delay: 1.35s;
+}
+
+.board-svg .tunnel-cost b {
+  color: var(--gold, #e2b34a);
+  font-size: 13px;
+}
+
+@keyframes tunnel-deal {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) rotate(-6deg) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tunnel-flip {
+  0% {
+    transform: rotateY(0deg);
+  }
+  100% {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes tunnel-tag {
+  0% {
+    opacity: 0;
+    transform: translateX(-50%) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes tunnel-cost {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-svg .tunnel-card,
+  .board-svg .tunnel-flip,
+  .board-svg .tunnel-tag,
+  .board-svg .tunnel-cost {
+    animation: none;
+  }
+
+  .board-svg .tunnel-flip {
+    transform: rotateY(180deg);
+  }
+}
