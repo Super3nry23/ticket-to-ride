@@ -249,8 +249,8 @@ try {
     modal: Boolean(document.querySelector('.modal')),
     pay: document.querySelectorAll('[data-action="tunnel-pay"]').length,
     abandon: document.querySelectorAll('[data-action="tunnel-abandon"]').length,
-    cards: document.querySelectorAll('.tunnel-card').length,
-    wait: document.querySelectorAll('.tunnel-wait').length,
+    capsule: document.querySelectorAll('.tunnel-capsule').length,
+    status: document.querySelectorAll('.tunnel-status').length,
   }));
   report.steps.push({ step: 'tunnel-absent', ...tunnelAbsent });
   if (Object.values(tunnelAbsent).some((value) => value !== false && value !== 0)) {
@@ -286,7 +286,7 @@ try {
       count: document.querySelector('.pay-panel-count b')?.textContent.trim() ?? null,
       confirmDisabled: document.querySelector('[data-action="station-confirm"]')?.disabled ?? null,
       tunnelUi: document.querySelectorAll(
-        '[data-action="tunnel-pay"], [data-action="tunnel-abandon"], .tunnel-card, .tunnel-wait',
+        '[data-action="tunnel-pay"], [data-action="tunnel-abandon"], .tunnel-capsule, .tunnel-status',
       ).length,
     }));
     report.steps.push({ step: 'station-panel', ...stationPanel });
@@ -294,8 +294,7 @@ try {
     if (stationPanel.title !== 'Costruisci stazione' || !stationPanel.city) {
       report.failures.push(`pannello stazione inatteso: ${JSON.stringify(stationPanel)}`);
     }
-    if (stationPanel.tunnelUi !== 0) report.failures.push('pannello stazione contaminato dalla galleria');
-    if (stationPanel.confirmDisabled !== false) {
+    if (stationPanel.tunnelUi !== 0) report.failures.push('pannello stazione contaminato dalla galleria');    if (stationPanel.confirmDisabled !== false) {
       report.failures.push(`conferma stazione disabilitata: ${stationPanel.confirmDisabled}`);
     }
     if (stationPanel.confirmDisabled === false) {
@@ -325,6 +324,7 @@ try {
 
   // ---------------- Partita completa dall'interfaccia ----------------
   let tunnelSeen = null;
+  let tunnelPanelSeen = false;
   let routeClicks = 0;
   let draws = 0;
   const actions = [];
@@ -338,15 +338,48 @@ try {
       continue;
     }
 
+    if (await page.$('.tunnel-capsule')) {
+      if (!tunnelSeen) {
+        tunnelSeen = await page.evaluate(() => ({
+          capsule: document.querySelectorAll('.tunnel-capsule').length,
+          cards: document.querySelectorAll('.tunnel-capsule .tunnel-card').length,
+          cost: document.querySelector('.tunnel-capsule .tunnel-cost')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+          modal: Boolean(document.querySelector('.modal')),
+          payVisible: Boolean(document.querySelector('[data-action="tunnel-pay"]')),
+        }));
+        report.steps.push({ step: 'tunnel-reveal', ...tunnelSeen });
+        if (tunnelSeen.modal) report.failures.push('modale galleria aperto durante la rivelazione');
+        if (tunnelSeen.cards !== 3) report.failures.push(`carte rivelate nella capsula: ${tunnelSeen.cards}`);
+        if (tunnelSeen.payVisible) report.failures.push('pagamento galleria visibile durante la rivelazione');
+      }
+      await wait(300);
+      continue;
+    }
+
     if (await page.$('[data-action="tunnel-pay"], [data-action="tunnel-abandon"]')) {
       if (!tunnelSeen) {
         tunnelSeen = await page.evaluate(() => ({
-          title: document.querySelector('.sheet-head h2')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
-          revealed: document.querySelectorAll('.tunnel-card').length,
-          extra: document.querySelector('.tunnel-cost')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+          capsule: document.querySelectorAll('.tunnel-capsule').length,
+          cards: document.querySelectorAll('.tunnel-capsule .tunnel-card').length,
+          cost: document.querySelector('.tunnel-capsule .tunnel-cost')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+          modal: Boolean(document.querySelector('.modal')),
+          payVisible: Boolean(document.querySelector('[data-action="tunnel-pay"]')),
         }));
-        actions.push('tunnel');
+        report.steps.push({ step: 'tunnel-reveal', ...tunnelSeen });
       }
+      const panel = await page.evaluate(() => ({
+        title: document.querySelector('.pay-panel--tunnel .pay-panel-title')?.textContent.trim() ?? null,
+        capsule: document.querySelectorAll('.tunnel-capsule').length,
+      }));
+      if (!tunnelPanelSeen) {
+        tunnelPanelSeen = true;
+        report.steps.push({ step: 'tunnel-panel', ...panel });
+        if (panel.title !== 'Completa la galleria') {
+          report.failures.push(`pannello galleria inatteso: ${JSON.stringify(panel)}`);
+        }
+        if (panel.capsule !== 0) report.failures.push('capsula ancora presente a rivelazione finita');
+      }
+      actions.push('tunnel');
       const pay = await page.$('[data-action="tunnel-pay"]:not([disabled])');
       if (pay) await pay.click();
       else await page.click('[data-action="tunnel-abandon"]');

@@ -764,6 +764,15 @@ export function renderGame(vc, ctx) {
     selectedRouteId: pay?.kind === 'route' ? pay.route.id : null,
     selectedCityId: pay?.kind === 'station' ? pay.city.id : null,
   };
+  if (view.pendingTunnel && ctx.tunnelReveal && !ctx.tunnelReveal.done && !vc.hidden) {
+    boardOptions.tunnelReveal = {
+      routeId: view.pendingTunnel.routeId,
+      revealed: ctx.tunnelReveal.revealed,
+      baseColor: view.pendingTunnel.baseColor,
+      extraNeeded: view.pendingTunnel.extraNeeded,
+      done: false,
+    };
+  }
   if (choiceTickets.length) {
     boardOptions.ticketChoice = {
       tickets: choiceTickets,

@@ -18,10 +18,9 @@ import {
   suggestPayment,
   suggestStationPayment,
   suggestTunnelPayment,
-  tunnelAvailableCounts,
-  validateTunnelChoice,
 } from './payment.js';
 import { playSound, setSoundVolume, toggleSound, unlockAudio } from './sound.js';
+import { TUNNEL_REVEAL, tunnelRevealKey, tunnelShownAt } from './tunnel-reveal.js';
 import { renderHome, renderLobby, renderSetup, roomsListInner } from './screens.js';
 import {
   clearLocalGame,
@@ -69,6 +68,7 @@ const ctx = {
   save: summarizeLocal(savedLocal),
   modal: null,
   trayPay: null,
+  tunnelReveal: null,
   stationMode: false,
   rulesTab: null,
   resultsDismissed: false,
@@ -248,7 +248,6 @@ function randomSeed() {
 
 function modalSignature() {
   if (!ctx.modal) return '';
-  if (ctx.modal.type === 'tunnel') return `tunnel:${ctx.modal.extraNeeded ?? ''}`;
   if (ctx.modal.type === 'rules') return `rules:${ctx.rulesTab ?? ''}`;
   if (ctx.modal.type === 'tickets') return 'tickets';
   return ctx.modal.type;
@@ -307,10 +306,86 @@ function cardsToSelection(cards) {
   return selection;
 }
 
+function clearTunnelReveal() {
+  for (const timer of ctx.tunnelReveal?.timers ?? []) clearTimeout(timer);
+  ctx.tunnelReveal = null;
+}
+
+// La galleria rivelata dal motore diventa un'animazione sul client: le tre
+// carte compaiono una alla volta e, a rivelazione finita, la fascia mostra il
+// pagamento extra. I timer sono tenuti qui per poterli annullare.
+function syncTunnel(vc) {
+  const pending = vc?.view?.pendingTunnel ?? null;
+  if (!pending) {
+    clearTunnelReveal();
+    ctx.trayPay = null;
+    return;
+  }
+  const key = tunnelRevealKey(vc.view);
+  if (ctx.tunnelReveal?.key === key) return;
+
+  clearTunnelReveal();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reveal = {
+    key,
+    routeId: pending.routeId,
+    revealed: [...pending.revealed],
+    extraNeeded: pending.extraNeeded,
+    startedAt: Date.now(),
+    shown: reducedMotion ? 3 : 0,
+    done: false,
+    timers: [],
+  };
+  ctx.tunnelReveal = reveal;
+
+  const hand = vc.view.you?.hand ?? [];
+  if (vc.view.canAct && !vc.hidden) {
+    ctx.trayPay = {
+      type: 'tunnel',
+      actorId: pending.playerId,
+      routeId: pending.routeId,
+      selection: cardsToSelection(suggestTunnelPayment(pending, hand)),
+    };
+  } else {
+    ctx.trayPay = null;
+  }
+
+  if (reducedMotion) {
+    // Movimento ridotto: le carte sono subito scoperte, la capsula resta
+    // visibile solo un istante prima del pannello di pagamento.
+    reveal.timers.push(
+      setTimeout(() => {
+        if (ctx.tunnelReveal?.key !== key) return;
+        ctx.tunnelReveal.done = true;
+        render();
+      }, TUNNEL_REVEAL.reducedDone),
+    );
+    return;
+  }
+
+  for (const [index, at] of [TUNNEL_REVEAL.first, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step * 2].entries()) {
+    reveal.timers.push(
+      setTimeout(() => {
+        if (ctx.tunnelReveal?.key !== key) return;
+        ctx.tunnelReveal.shown = tunnelShownAt(at);
+        renderTrayOnly(gameContext());
+      }, at),
+    );
+  }
+  reveal.timers.push(
+    setTimeout(() => {
+      if (ctx.tunnelReveal?.key !== key) return;
+      ctx.tunnelReveal.done = true;
+      render();
+    }, TUNNEL_REVEAL.done),
+  );
+}
+
 function syncModals(vc) {
   if (!vc) {
     if (ctx.modal && !['rules', 'confirm'].includes(ctx.modal.type)) ctx.modal = null;
     ctx.trayPay = null;
+    clearTunnelReveal();
     ctx.stationMode = false;
     return;
   }
@@ -326,31 +401,15 @@ function syncModals(vc) {
 
   if (view.pendingTunnel) {
     ctx.stationMode = false;
-    ctx.trayPay = null;
     if (
       ctx.modal &&
-      ctx.modal.type !== 'tunnel' &&
       ['tickets', 'my-tickets'].includes(ctx.modal.type)
     ) {
       ctx.modal = null;
     }
-    if (!ctx.modal && !hidden) {
-      const hand = view.canAct ? view.you?.hand ?? [] : [];
-      ctx.modal = {
-        type: 'tunnel',
-        actorId: view.pendingTunnel.playerId,
-        routeId: view.pendingTunnel.routeId,
-        extraNeeded: view.pendingTunnel.extraNeeded,
-        selection: cardsToSelection(suggestTunnelPayment(view.pendingTunnel, hand)),
-      };
-    } else if (
-      ctx.modal?.type === 'tunnel' &&
-      ctx.modal.actorId !== view.pendingTunnel.playerId
-    ) {
-      ctx.modal = null;
-    }
-  } else if (ctx.modal?.type === 'tunnel') {
-    ctx.modal = null;
+    syncTunnel(vc);
+  } else {
+    clearTunnelReveal();
   }
 
   if (
@@ -360,13 +419,14 @@ function syncModals(vc) {
     ctx.stationMode = false;
   }
 
-  if (ctx.trayPay && !resolveTrayPay(view, vc, ctx)) {
+  const revealing = Boolean(ctx.tunnelReveal && !ctx.tunnelReveal.done);
+  if (!revealing && ctx.trayPay && !resolveTrayPay(view, vc, ctx)) {
     ctx.trayPay = null;
   }
 
   const blocking =
     ctx.modal &&
-    ['rules', 'confirm', 'my-tickets', 'results', 'tunnel'].includes(
+    ['rules', 'confirm', 'my-tickets', 'results'].includes(
       ctx.modal.type,
     );
 
@@ -437,6 +497,7 @@ function render() {
     ctx.ticketChoice = null;
     ctx.autoTicket = false;
     ctx.trayPay = null;
+    clearTunnelReveal();
     ctx.stationMode = false;
     ctx.logOpen = false;
     motionBaseline = null;
@@ -576,7 +637,6 @@ function openRules() {
 
 function closeModal() {
   if (ctx.modal?.type === 'tickets') return;
-  if (ctx.modal?.type === 'tunnel') return;
   if (ctx.modal?.type === 'results') ctx.resultsDismissed = true;
   ctx.modal = null;
   const vc = gameContext();
@@ -1023,14 +1083,14 @@ async function dispatchAction(action) {
       ctx.local.revealed = !ctx.local.privacy;
     } else if (afterActor !== beforeActor) {
       if (justCompleted.length > 0) {
-        if (['tickets', 'tunnel'].includes(ctx.modal?.type)) ctx.modal = null;
+        if (ctx.modal?.type === 'tickets') ctx.modal = null;
         saveLocal();
         holdCompletedView(game, actorForAction, afterActor);
         return;
       }
       ctx.local.revealed = !ctx.local.privacy;
     }
-    if (['tickets', 'tunnel'].includes(ctx.modal?.type)) ctx.modal = null;
+    if (ctx.modal?.type === 'tickets') ctx.modal = null;
     saveLocal();
     render();
     return;
@@ -1142,11 +1202,11 @@ function payCardTap(card) {
   const pay = resolveTrayPay(vc.view, vc, ctx);
   if (!pay || !pay.eligible(card)) return;
   const hand = vc.view.you?.hand ?? [];
-  const available = hand.filter((entry) => entry === card).length;
+  const available = pay.available?.[card] ?? hand.filter((entry) => entry === card).length;
   const selection = { ...pay.selection };
   const colorMax = Math.max(0, pay.need - pay.locoSpaces);
   const maxForCard = card === 'locomotive' ? available : Math.min(available, colorMax);
-  const singleColorOnly = pay.kind === 'station' || pay.route?.color === 'grey';
+  const singleColorOnly = pay.kind !== 'tunnel' && (pay.kind === 'station' || pay.route?.color === 'grey');
 
   if (singleColorOnly && card !== 'locomotive') {
     for (const other of Object.keys(selection)) {
@@ -1203,7 +1263,9 @@ function resetTrayPay() {
   ctx.trayPay.selection =
     pay.kind === 'station'
       ? cardsToSelection(suggestStationPayment(hand, pay.cost))
-      : defaultPaymentSelection(pay.route, hand);
+      : pay.kind === 'tunnel'
+        ? cardsToSelection(suggestTunnelPayment(pay.pending, hand))
+        : defaultPaymentSelection(pay.route, hand);
   playSound('select');
   renderTrayOnly(vc);
 }
@@ -1308,56 +1370,26 @@ function confirmStation() {
   dispatchAction({ type: 'BUILD_STATION', cityId, cards });
 }
 
-function selectedTunnelCards(modal, view) {
-  const cards = [];
-  for (const [card, count] of Object.entries(modal.selection ?? {})) {
-    for (let index = 0; index < count; index++) cards.push(card);
-  }
-  return { pending: view?.pendingTunnel ?? null, cards };
-}
-
-function changeTunnel(card, delta) {
-  const vc = gameContext();
-  if (!vc || ctx.modal?.type !== 'tunnel' || !vc.view.pendingTunnel) return;
-  const hand = vc.view.you?.hand ?? [];
-  const available = tunnelAvailableCounts(vc.view.pendingTunnel, hand)[card] ?? 0;
-  const extra = vc.view.pendingTunnel.extraNeeded;
-  const selection = { ...ctx.modal.selection };
-  const current = selection[card] ?? 0;
-  const { cards } = selectedTunnelCards(ctx.modal, vc.view);
-  const total = cards.length;
-
-  if (delta > 0) {
-    if (total >= extra || current >= available) return;
-    selection[card] = current + 1;
-  } else {
-    selection[card] = Math.max(0, current - 1);
-  }
-  ctx.modal.selection = selection;
-  playSound('select');
-  renderModalOnly(vc);
-}
-
 function confirmTunnel() {
   const vc = gameContext();
-  if (!vc || ctx.modal?.type !== 'tunnel' || !vc.view.pendingTunnel) return;
-  const { cards } = selectedTunnelCards(ctx.modal, vc.view);
-  const validation = validateTunnelChoice(
-    vc.view.pendingTunnel,
-    vc.view.you?.hand ?? [],
-    cards,
-  );
-  if (!validation.ok) {
-    toast(validation.error ?? 'La scelta delle carte non è valida.', 'error');
+  if (!vc || ctx.trayPay?.type !== 'tunnel') return;
+  const pay = resolveTrayPay(vc.view, vc, ctx);
+  if (!pay) return;
+  if (!pay.validation.ok) {
+    toast(pay.validation.error ?? 'La scelta delle carte non è valida.', 'error');
     return;
   }
-  ctx.modal = null;
+  const cards = pay.cards;
+  ctx.trayPay = null;
+  clearTunnelReveal();
   dispatchAction({ type: 'RESOLVE_TUNNEL', pay: cards });
 }
 
 function abandonTunnel() {
-  if (!gameContext() || ctx.modal?.type !== 'tunnel') return;
-  ctx.modal = null;
+  const vc = gameContext();
+  if (!vc || ctx.trayPay?.type !== 'tunnel') return;
+  ctx.trayPay = null;
+  clearTunnelReveal();
   dispatchAction({ type: 'RESOLVE_TUNNEL', abandon: true });
 }
 
@@ -1675,12 +1707,6 @@ document.addEventListener('click', async (event) => {
       ctx.stationMode = false;
       playSound('select');
       render();
-      break;
-    case 'tunnel-inc':
-      changeTunnel(actionEl.dataset.card, 1);
-      break;
-    case 'tunnel-dec':
-      changeTunnel(actionEl.dataset.card, -1);
       break;
     case 'tunnel-pay':
       confirmTunnel();
