@@ -7062,16 +7062,3 @@ a {
 .board-svg .tunnel-capsule.is-done .tunnel-flip {
   transform: rotateY(180deg);
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .board-svg .tunnel-card,
-  .board-svg .tunnel-flip,
-  .board-svg .tunnel-tag,
-  .board-svg .tunnel-cost {
-    animation: none;
-  }
-
-  .board-svg .tunnel-flip {
-    transform: rotateY(180deg);
-  }
-}

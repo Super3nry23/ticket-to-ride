@@ -6,7 +6,6 @@ export const TUNNEL_REVEAL = {
   step: 320,
   first: 560,
   done: 2600,
-  reducedDone: 260,
 };
 
 // Identifica univocamente la rivelazione in corso: se cambia, la galleria

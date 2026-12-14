@@ -137,14 +137,21 @@ try {
     report.failures.push(`rivelazione non ripartita dopo la ricarica: ${JSON.stringify(reload)}`);
   }
 
-  // ---------------- Movimento ridotto ----------------
+  // ---------------- Movimento ridotto: l'animazione della galleria resta ----------------
   await seedAndResume({ reducedMotion: true });
   const reducedStart = Date.now();
-  await page.waitForSelector('[data-action="tunnel-pay"]', { timeout: 2000 });
+  await wait(700);
+  const reducedDuring = await snapshot();
+  await page.waitForSelector('[data-action="tunnel-pay"]', { timeout: 5000 });
   const reducedWait = Date.now() - reducedStart;
   const reduced = await snapshot();
-  report.steps.push({ step: 'reduced-motion', waitMs: reducedWait, ...reduced });
-  if (reducedWait > 1000) report.failures.push(`movimento ridotto lento: ${reducedWait} ms`);
+  report.steps.push({ step: 'reduced-motion', waitMs: reducedWait, during: reducedDuring, ...reduced });
+  if (reducedWait < 2000 || reducedWait > 4200) {
+    report.failures.push(`movimento ridotto: durata inattesa ${reducedWait} ms`);
+  }
+  if (reducedDuring.capsule !== 1 || reducedDuring.cards !== 3) {
+    report.failures.push('movimento ridotto: animazione della galleria assente');
+  }
   if (reduced.title !== 'Completa la galleria') report.failures.push('movimento ridotto: pannello assente');
 
   // ---------------- Privacy: rivelazione creata a mano nascosta ----------------

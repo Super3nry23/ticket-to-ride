@@ -8,7 +8,6 @@ import {
 
 test('la rivelazione scopre una carta ogni 320 ms dopo 560 ms', () => {
   assert.equal(TUNNEL_REVEAL.done, 2600);
-  assert.equal(TUNNEL_REVEAL.reducedDone, 260);
   assert.equal(tunnelShownAt(0), 0);
   assert.equal(tunnelShownAt(559), 0);
   assert.equal(tunnelShownAt(560), 1);

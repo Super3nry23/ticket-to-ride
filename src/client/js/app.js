@@ -314,6 +314,25 @@ function clearTunnelReveal() {
 // La galleria rivelata dal motore diventa un'animazione sul client: le tre
 // carte compaiono una alla volta e, a rivelazione finita, la fascia mostra il
 // pagamento extra. I timer sono tenuti qui per poterli annullare.
+function scheduleTunnelReveal(reveal, key) {
+  for (const at of [TUNNEL_REVEAL.first, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step * 2]) {
+    reveal.timers.push(
+      setTimeout(() => {
+        if (ctx.tunnelReveal?.key !== key) return;
+        ctx.tunnelReveal.shown = tunnelShownAt(at);
+        renderTrayOnly(gameContext());
+      }, at),
+    );
+  }
+  reveal.timers.push(
+    setTimeout(() => {
+      if (ctx.tunnelReveal?.key !== key) return;
+      ctx.tunnelReveal.done = true;
+      render();
+    }, TUNNEL_REVEAL.done),
+  );
+}
+
 function syncTunnel(vc) {
   const pending = vc?.view?.pendingTunnel ?? null;
   if (!pending) {
@@ -324,48 +343,30 @@ function syncTunnel(vc) {
   const key = tunnelRevealKey(vc.view);
   if (ctx.tunnelReveal?.key !== key) {
     clearTunnelReveal();
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const reveal = {
+    ctx.tunnelReveal = {
       key,
       routeId: pending.routeId,
       revealed: [...pending.revealed],
       extraNeeded: pending.extraNeeded,
       startedAt: Date.now(),
-      shown: reducedMotion ? 3 : 0,
+      shown: 0,
       done: false,
+      visible: false,
       autoResolved: false,
       timers: [],
     };
-    ctx.tunnelReveal = reveal;
+  }
 
-    if (reducedMotion) {
-      // Movimento ridotto: le carte sono subito scoperte, la capsula resta
-      // visibile solo un istante prima del pannello di pagamento.
-      reveal.timers.push(
-        setTimeout(() => {
-          if (ctx.tunnelReveal?.key !== key) return;
-          ctx.tunnelReveal.done = true;
-          render();
-        }, TUNNEL_REVEAL.reducedDone),
-      );
-    } else {
-      for (const at of [TUNNEL_REVEAL.first, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step, TUNNEL_REVEAL.first + TUNNEL_REVEAL.step * 2]) {
-        reveal.timers.push(
-          setTimeout(() => {
-            if (ctx.tunnelReveal?.key !== key) return;
-            ctx.tunnelReveal.shown = tunnelShownAt(at);
-            renderTrayOnly(gameContext());
-          }, at),
-        );
-      }
-      reveal.timers.push(
-        setTimeout(() => {
-          if (ctx.tunnelReveal?.key !== key) return;
-          ctx.tunnelReveal.done = true;
-          render();
-        }, TUNNEL_REVEAL.done),
-      );
-    }
+  // L'animazione parte solo quando il tabellone è davvero visibile: così,
+  // se la galleria compare dietro il velo privacy o dopo una ricarica, le
+  // carte si rivelano comunque davanti al giocatore.
+  const reveal = ctx.tunnelReveal;
+  if (!vc.hidden && !reveal.visible) {
+    reveal.visible = true;
+    reveal.startedAt = Date.now();
+    reveal.shown = 0;
+    reveal.done = false;
+    scheduleTunnelReveal(reveal, key);
   }
 
   // Il pannello di pagamento va creato anche quando la mano era nascosta
@@ -388,13 +389,14 @@ function syncTunnel(vc) {
   // A costo zero non c'è nulla da scegliere: a rivelazione finita (e a mano
   // scoperta) il client completa la galleria da solo.
   if (
-    ctx.tunnelReveal?.done &&
+    reveal.visible &&
+    reveal.done &&
     pending.extraNeeded === 0 &&
     vc.view.canAct &&
     !vc.hidden &&
-    !ctx.tunnelReveal.autoResolved
+    !reveal.autoResolved
   ) {
-    ctx.tunnelReveal.autoResolved = true;
+    reveal.autoResolved = true;
     ctx.trayPay = null;
     setTimeout(() => dispatchAction({ type: 'RESOLVE_TUNNEL', pay: [] }), 0);
   }
