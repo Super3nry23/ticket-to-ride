@@ -86,6 +86,8 @@ export function resolveTrayPay(view, vc, ctx) {
     if (ctx.tunnelReveal && !ctx.tunnelReveal.done) return null;
     const pending = view.pendingTunnel;
     if (!pending) return null;
+    // A costo zero non c'è nulla da scegliere: il client risolve da solo.
+    if (pending.extraNeeded === 0) return null;
     const route = def.routeById(pending.routeId);
     if (!route) return null;
     const available = tunnelAvailableCounts(pending, hand);
@@ -515,7 +517,7 @@ function tunnelStatusPanel(view, ctx) {
     </div>
     <div class="tunnel-segments">${segments}</div>
     <div class="pay-list tunnel-status-list">${rows}</div>
-    <p class="pay-panel-reserved">${icon('info', 12)} Servono carte ${esc(baseLabel)} o locomotive per completare.</p>
+    <p class="pay-panel-reserved">${icon('info', 12)} ${pending.extraNeeded === 0 ? 'Nessuna carta in più: la galleria si completa da sola.' : `Servono carte ${esc(baseLabel)} o locomotive per completare.`}</p>
     ${waitNote}
   </aside>`;
 }
@@ -771,13 +773,13 @@ export function renderGame(vc, ctx) {
     selectedRouteId: pay?.kind === 'route' ? pay.route.id : null,
     selectedCityId: pay?.kind === 'station' ? pay.city.id : null,
   };
-  if (view.pendingTunnel && ctx.tunnelReveal && !ctx.tunnelReveal.done && !vc.hidden) {
+  if (view.pendingTunnel && ctx.tunnelReveal && !vc.hidden) {
     boardOptions.tunnelReveal = {
       routeId: view.pendingTunnel.routeId,
       revealed: ctx.tunnelReveal.revealed,
       baseColor: view.pendingTunnel.baseColor,
       extraNeeded: view.pendingTunnel.extraNeeded,
-      done: false,
+      done: Boolean(ctx.tunnelReveal.done),
     };
   }
   if (choiceTickets.length) {

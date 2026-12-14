@@ -3,10 +3,10 @@
 // pagamento, e per non far ripartire l'animazione a ogni aggiornamento.
 
 export const TUNNEL_REVEAL = {
-  step: 240,
-  first: 460,
-  done: 1900,
-  reducedDone: 220,
+  step: 320,
+  first: 560,
+  done: 2600,
+  reducedDone: 260,
 };
 
 // Identifica univocamente la rivelazione in corso: se cambia, la galleria

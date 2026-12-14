@@ -430,19 +430,13 @@ function tunnelMatchColor(baseColor, card) {
   return card === baseColor || card === 'locomotive';
 }
 
-function handleTunnelClaim(state, def, player, route, baseCards, remainingHand) {
+function handleTunnelClaim(state, player, route, baseCards) {
   const baseColor = baseCards.find((card) => card !== 'locomotive') ?? 'locomotive';
   const revealed = revealTunnelCards(state);
   const extraNeeded = revealed.filter((card) => tunnelMatchColor(baseColor, card)).length;
 
-  if (extraNeeded === 0) {
-    player.hand = remainingHand;
-    state.trainDiscard.push(...baseCards, ...revealed);
-    awardRoute(state, def, player, route);
-    endTurn(state);
-    return;
-  }
-
+  // Anche a costo zero la galleria resta in sospeso: il client mostra le carte
+  // rivelate e poi risolve da solo, così l'animazione è visibile in ogni caso.
   state.pendingTunnel = {
     playerId: player.id,
     routeId: route.id,
@@ -455,7 +449,10 @@ function handleTunnelClaim(state, def, player, route, baseCards, remainingHand) 
     type: 'tunnel',
     playerId: player.id,
     routeId: route.id,
-    text: `${player.name} entra in una galleria: servono ${extraNeeded} carte in più.`,
+    text:
+      extraNeeded === 0
+        ? `${player.name} entra in una galleria: nessuna carta in più.`
+        : `${player.name} entra in una galleria: servono ${extraNeeded} carte in più.`,
   });
 }
 
@@ -480,7 +477,7 @@ function handleClaimRoute(state, playerId, action) {
 
   const remainingHand = validatePayment(state, player, route, action.cards);
   if (def.rules.tunnels && route.type === 'tunnel') {
-    handleTunnelClaim(state, def, player, route, action.cards, remainingHand);
+    handleTunnelClaim(state, player, route, action.cards);
     return;
   }
 

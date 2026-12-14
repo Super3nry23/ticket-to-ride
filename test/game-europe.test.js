@@ -131,7 +131,7 @@ test('un traghetto richiede le locomotive obbligatorie', () => {
   assert.equal(state.turn, 1);
 });
 
-test('una galleria senza carte del colore non chiede extra', () => {
+test('una galleria senza carte del colore resta in sospeso a costo zero', () => {
   const state = newEuropeGame();
   const tunnel = routeById('e094');
   const p1 = state.players[0];
@@ -140,6 +140,14 @@ test('una galleria senza carte del colore non chiede extra', () => {
   state.trainDiscard = [];
 
   claim(state, 'p1', tunnel.id, ['blue', 'blue']);
+
+  assert.equal(state.pendingTunnel.extraNeeded, 0);
+  assert.deepEqual(state.pendingTunnel.revealed, ['white', 'white', 'white']);
+  assert.equal(state.routes[tunnel.id], undefined);
+  assert.equal(state.turn, 0, 'il turno resta fermo durante la rivelazione');
+  assert.deepEqual(p1.hand, ['blue', 'blue', 'red'], 'le carte base restano in mano');
+
+  applyAction(state, 'p1', { type: 'RESOLVE_TUNNEL', pay: [] });
 
   assert.equal(state.routes[tunnel.id], 'p1');
   assert.equal(state.pendingTunnel, null);
@@ -206,7 +214,7 @@ test('rinunciare a una galleria restituisce le carte e chiude il turno', () => {
   assert.deepEqual(state.trainDiscard, ['blue', 'blue', 'red'], 'solo le carte rivelate vanno scartate');
 });
 
-test('una galleria pagata solo con locomotive conta solo le locomotive rivelate', () => {
+test('una galleria pagata solo con locomotive resta in sospeso a costo zero', () => {
   const state = newEuropeGame();
   const tunnel = routeById('e094');
   const p1 = state.players[0];
@@ -216,12 +224,14 @@ test('una galleria pagata solo con locomotive conta solo le locomotive rivelate'
 
   claim(state, 'p1', tunnel.id, ['locomotive', 'locomotive']);
 
-  assert.equal(state.pendingTunnel, null);
+  assert.equal(state.pendingTunnel.extraNeeded, 0);
+  assert.equal(state.routes[tunnel.id], undefined);
+  applyAction(state, 'p1', { type: 'RESOLVE_TUNNEL', pay: [] });
   assert.equal(state.routes[tunnel.id], 'p1');
   assert.deepEqual(p1.hand, ['red']);
 });
 
-test('una galleria con mazzo e scarti vuoti si completa subito', () => {
+test('una galleria con mazzo e scarti vuoti resta in sospeso a costo zero', () => {
   const state = newEuropeGame();
   const tunnel = routeById('e094');
   const p1 = state.players[0];
@@ -230,6 +240,11 @@ test('una galleria con mazzo e scarti vuoti si completa subito', () => {
   state.trainDiscard = [];
 
   claim(state, 'p1', tunnel.id, ['blue', 'blue']);
+
+  assert.equal(state.pendingTunnel.extraNeeded, 0);
+  assert.deepEqual(state.pendingTunnel.revealed, []);
+
+  applyAction(state, 'p1', { type: 'RESOLVE_TUNNEL', pay: [] });
 
   assert.equal(state.routes[tunnel.id], 'p1');
   assert.equal(state.pendingTunnel, null);
@@ -260,6 +275,11 @@ test('una galleria pesca dagli scarti quando il mazzo è vuoto', () => {
   state.trainDiscard = ['white', 'white', 'white'];
 
   claim(state, 'p1', tunnel.id, ['blue', 'blue']);
+
+  assert.equal(state.pendingTunnel.extraNeeded, 0);
+  assert.deepEqual(state.pendingTunnel.revealed, ['white', 'white', 'white']);
+
+  applyAction(state, 'p1', { type: 'RESOLVE_TUNNEL', pay: [] });
 
   assert.equal(state.routes[tunnel.id], 'p1');
   assert.equal(state.pendingTunnel, null);

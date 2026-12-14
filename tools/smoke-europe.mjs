@@ -338,24 +338,6 @@ try {
       continue;
     }
 
-    if (await page.$('.tunnel-capsule')) {
-      if (!tunnelSeen) {
-        tunnelSeen = await page.evaluate(() => ({
-          capsule: document.querySelectorAll('.tunnel-capsule').length,
-          cards: document.querySelectorAll('.tunnel-capsule .tunnel-card').length,
-          cost: document.querySelector('.tunnel-capsule .tunnel-cost')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
-          modal: Boolean(document.querySelector('.modal')),
-          payVisible: Boolean(document.querySelector('[data-action="tunnel-pay"]')),
-        }));
-        report.steps.push({ step: 'tunnel-reveal', ...tunnelSeen });
-        if (tunnelSeen.modal) report.failures.push('modale galleria aperto durante la rivelazione');
-        if (tunnelSeen.cards !== 3) report.failures.push(`carte rivelate nella capsula: ${tunnelSeen.cards}`);
-        if (tunnelSeen.payVisible) report.failures.push('pagamento galleria visibile durante la rivelazione');
-      }
-      await wait(300);
-      continue;
-    }
-
     if (await page.$('[data-action="tunnel-pay"], [data-action="tunnel-abandon"]')) {
       if (!tunnelSeen) {
         tunnelSeen = await page.evaluate(() => ({
@@ -377,13 +359,31 @@ try {
         if (panel.title !== 'Completa la galleria') {
           report.failures.push(`pannello galleria inatteso: ${JSON.stringify(panel)}`);
         }
-        if (panel.capsule !== 0) report.failures.push('capsula ancora presente a rivelazione finita');
+        if (panel.capsule !== 1) report.failures.push('capsula sparita mentre il pannello di pagamento è aperto');
       }
       actions.push('tunnel');
       const pay = await page.$('[data-action="tunnel-pay"]:not([disabled])');
       if (pay) await pay.click();
       else await page.click('[data-action="tunnel-abandon"]');
       await wait(450);
+      continue;
+    }
+
+    if (await page.$('.tunnel-capsule')) {
+      if (!tunnelSeen) {
+        tunnelSeen = await page.evaluate(() => ({
+          capsule: document.querySelectorAll('.tunnel-capsule').length,
+          cards: document.querySelectorAll('.tunnel-capsule .tunnel-card').length,
+          cost: document.querySelector('.tunnel-capsule .tunnel-cost')?.textContent.replace(/\s+/g, ' ').trim() ?? null,
+          modal: Boolean(document.querySelector('.modal')),
+          payVisible: Boolean(document.querySelector('[data-action="tunnel-pay"]')),
+        }));
+        report.steps.push({ step: 'tunnel-reveal', ...tunnelSeen });
+        if (tunnelSeen.modal) report.failures.push('modale galleria aperto durante la rivelazione');
+        if (tunnelSeen.cards !== 3) report.failures.push(`carte rivelate nella capsula: ${tunnelSeen.cards}`);
+        if (tunnelSeen.payVisible) report.failures.push('pagamento galleria visibile durante la rivelazione');
+      }
+      await wait(300);
       continue;
     }
 

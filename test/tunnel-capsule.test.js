@@ -44,10 +44,12 @@ test('la capsula mostra tre carte e il costo extra', () => {
   assert.match(svg, /class="tunnel-cost"[^>]*>[\s\S]*?2[\s\S]*?carte in più/);
 });
 
-test('senza rivelazione o a rivelazione finita non c\'è capsula', () => {
+test('senza rivelazione non c\'è capsula, a rivelazione finita resta', () => {
   const view = pendingView();
   assert.doesNotMatch(renderBoard(view, {}), /class="tunnel-capsule/);
-  assert.doesNotMatch(renderBoard(view, { tunnelReveal: { ...reveal, done: true } }), /class="tunnel-capsule/);
+  const done = renderBoard(view, { tunnelReveal: { ...reveal, done: true } });
+  assert.match(done, /class="tunnel-capsule[^"]*is-done/);
+  assert.equal((done.match(/class="tunnel-card/g) ?? []).length, 3);
 });
 
 test('la capsula resta dentro il tabellone per tutte le gallerie', () => {

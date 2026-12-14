@@ -524,7 +524,7 @@ function tunnelCardMarkup(card, index, baseColor) {
 }
 
 function renderTunnelCapsule(def, geometry, reveal) {
-  if (!reveal || reveal.done) return '';
+  if (!reveal) return '';
   const route = def.routeById(reveal.routeId);
   const geo = route ? geometry.ROUTE_GEOMETRY.get(route.id) : null;
   if (!geo) return '';
@@ -540,7 +540,7 @@ function renderTunnelCapsule(def, geometry, reveal) {
   const cards = reveal.revealed
     .map((card, index) => tunnelCardMarkup(card, index, reveal.baseColor))
     .join('');
-  return `<g class="tunnel-capsule" aria-hidden="true" pointer-events="none">
+  return `<g class="tunnel-capsule ${reveal.done ? 'is-done' : ''}" aria-hidden="true" pointer-events="none">
     <line class="tunnel-tail" x1="${round(x + width / 2)}" y1="${round(tailY)}" x2="${round(mid.x)}" y2="${round(mid.y)}"/>
     <foreignObject x="${round(x)}" y="${round(y)}" width="${width}" height="${height}">
       <div xmlns="http://www.w3.org/1999/xhtml" class="tunnel-capsule-inner">
@@ -549,7 +549,7 @@ function renderTunnelCapsule(def, geometry, reveal) {
           <span class="tunnel-capsule-route">${esc(from)} → ${esc(to)}</span>
         </div>
         <div class="tunnel-capsule-cards">${cards}</div>
-        <div class="tunnel-cost">Servono <b>${reveal.extraNeeded}</b> carte in più</div>
+        <div class="tunnel-cost">${reveal.extraNeeded === 0 ? 'Nessuna carta in più' : `Servono <b>${reveal.extraNeeded}</b> carte in più`}</div>
       </div>
     </foreignObject>
   </g>`;

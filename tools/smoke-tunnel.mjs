@@ -7,7 +7,7 @@ const BASE = process.env.TTR_BASE_URL ?? 'http://localhost:3000';
 // Partita Europa deterministica con una galleria pendente: mano base blu e
 // due carte extra (blu + locomotiva) disponibili. Lo stato viene salvato in
 // localStorage e ripreso dall'interfaccia come una normale partita locale.
-function pendingTunnelState() {
+function pendingTunnelState({ hand = ['blue', 'blue', 'blue', 'locomotive'], deck = ['red', 'blue', 'blue'] } = {}) {
   const players = [0, 1].map((i) => ({
     id: `p${i + 1}`,
     name: `Giocatore ${i + 1}`,
@@ -21,8 +21,8 @@ function pendingTunnelState() {
       ticketIds: player.initialOptions.slice(0, 2).map((ticket) => ticket.id),
     });
   }
-  state.players[0].hand = ['blue', 'blue', 'blue', 'locomotive'];
-  state.trainDeck = ['red', 'blue', 'blue'];
+  state.players[0].hand = [...hand];
+  state.trainDeck = [...deck];
   state.trainDiscard = [];
   applyAction(state, 'p1', { type: 'CLAIM_ROUTE', routeId: 'e094', cards: ['blue', 'blue'] });
   return state;
@@ -50,6 +50,8 @@ const report = { game: 'europe', base: BASE, errors, failures: [], steps: [], ve
 const state = pendingTunnelState();
 const saved = JSON.stringify({ version: 1, savedAt: Date.now(), privacy: false, game: state });
 const savedPrivate = JSON.stringify({ version: 1, savedAt: Date.now(), privacy: true, game: state });
+const zeroState = pendingTunnelState({ hand: ['blue', 'blue'], deck: ['red', 'white', 'green'] });
+const savedZero = JSON.stringify({ version: 1, savedAt: Date.now(), privacy: false, game: zeroState });
 
 async function seedAndResume({ reducedMotion = false, payload = saved } = {}) {
   await page.evaluateOnNewDocument((value) => {
@@ -109,7 +111,7 @@ try {
   await page.waitForSelector('[data-action="tunnel-pay"]', { timeout: 4000 });
   const pay = await snapshot();
   report.steps.push({ step: 'pay-panel', ...pay });
-  if (pay.capsule !== 0) report.failures.push(`capsula ancora presente a rivelazione finita: ${pay.capsule}`);
+  if (pay.capsule !== 1) report.failures.push(`capsula assente accanto al pannello di pagamento: ${pay.capsule}`);
   if (pay.title !== 'Completa la galleria') report.failures.push(`titolo pannello: ${pay.title}`);
   if (pay.status !== 0) report.failures.push('pannello di stato ancora visibile');
 
@@ -159,15 +161,34 @@ try {
   if (privacy.veil) report.failures.push('velo privacy ancora visibile dopo la rivelazione');
   if (!privacy.pay) report.failures.push('dopo il velo privacy manca il pannello di pagamento galleria');
 
+  // ---------------- Costo zero: animazione e conquista automatica ----------------
+  await seedAndResume({ payload: savedZero });
+  await wait(700);
+  const zeroDuring = await snapshot();
+  await page
+    .waitForSelector('.board-svg .route[data-route-id="e094"].is-owned', { timeout: 8000 })
+    .catch(() => {});
+  await wait(300);
+  const zeroDone = await snapshot();
+  report.steps.push({ step: 'zero-extra', during: zeroDuring, done: zeroDone });
+  if (zeroDuring.capsule !== 1 || zeroDuring.cards !== 3) {
+    report.failures.push(`costo zero: animazione assente (${JSON.stringify(zeroDuring)})`);
+  }
+  if (zeroDuring.pay !== 0) report.failures.push('costo zero: pannello di pagamento mostrato');
+  if (!zeroDone.owned) report.failures.push('costo zero: tratta non conquistata automaticamente');
+  if (zeroDone.capsule !== 0) report.failures.push('costo zero: capsula rimasta dopo la conquista');
+
   report.verified = {
     capsuleDuringReveal: during.capsule === 1 && during.cards === 3,
     noModal: !during.modal,
     statusPanel: during.status === 1,
     payPanel: pay.title === 'Completa la galleria',
+    capsulePersists: pay.capsule === 1,
     resolved: done.owned,
     reloadRestarts: reload.capsule === 1,
     reducedMotion: reduced.title === 'Completa la galleria',
     privacyRevealPay: privacy.pay,
+    zeroExtraAnimation: zeroDuring.capsule === 1 && zeroDone.owned,
   };
 
   await page.screenshot({ path: '/tmp/opencode/ttr-tunnel-smoke.png', fullPage: true });

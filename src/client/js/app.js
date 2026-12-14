@@ -333,6 +333,7 @@ function syncTunnel(vc) {
       startedAt: Date.now(),
       shown: reducedMotion ? 3 : 0,
       done: false,
+      autoResolved: false,
       timers: [],
     };
     ctx.tunnelReveal = reveal;
@@ -371,7 +372,7 @@ function syncTunnel(vc) {
   // (privacy): la chiave della rivelazione non cambia, ma il giocatore ora
   // può agire e deve poter pagare o rinunciare.
   const hand = vc.view.you?.hand ?? [];
-  if (vc.view.canAct && !vc.hidden) {
+  if (pending.extraNeeded > 0 && vc.view.canAct && !vc.hidden) {
     if (!ctx.trayPay || ctx.trayPay.type !== 'tunnel' || ctx.trayPay.routeId !== pending.routeId) {
       ctx.trayPay = {
         type: 'tunnel',
@@ -382,6 +383,20 @@ function syncTunnel(vc) {
     }
   } else {
     ctx.trayPay = null;
+  }
+
+  // A costo zero non c'è nulla da scegliere: a rivelazione finita (e a mano
+  // scoperta) il client completa la galleria da solo.
+  if (
+    ctx.tunnelReveal?.done &&
+    pending.extraNeeded === 0 &&
+    vc.view.canAct &&
+    !vc.hidden &&
+    !ctx.tunnelReveal.autoResolved
+  ) {
+    ctx.tunnelReveal.autoResolved = true;
+    ctx.trayPay = null;
+    setTimeout(() => dispatchAction({ type: 'RESOLVE_TUNNEL', pay: [] }), 0);
   }
 }
 

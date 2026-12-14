@@ -6,16 +6,16 @@ import {
   tunnelShownAt,
 } from '../src/client/js/tunnel-reveal.js';
 
-test('la rivelazione scopre una carta ogni 240 ms dopo 460 ms', () => {
-  assert.equal(TUNNEL_REVEAL.done, 1900);
-  assert.equal(TUNNEL_REVEAL.reducedDone, 220);
+test('la rivelazione scopre una carta ogni 320 ms dopo 560 ms', () => {
+  assert.equal(TUNNEL_REVEAL.done, 2600);
+  assert.equal(TUNNEL_REVEAL.reducedDone, 260);
   assert.equal(tunnelShownAt(0), 0);
-  assert.equal(tunnelShownAt(459), 0);
-  assert.equal(tunnelShownAt(460), 1);
-  assert.equal(tunnelShownAt(699), 1);
-  assert.equal(tunnelShownAt(700), 2);
-  assert.equal(tunnelShownAt(939), 2);
-  assert.equal(tunnelShownAt(940), 3);
+  assert.equal(tunnelShownAt(559), 0);
+  assert.equal(tunnelShownAt(560), 1);
+  assert.equal(tunnelShownAt(879), 1);
+  assert.equal(tunnelShownAt(880), 2);
+  assert.equal(tunnelShownAt(1199), 2);
+  assert.equal(tunnelShownAt(1200), 3);
   assert.equal(tunnelShownAt(5000), 3);
 });
 

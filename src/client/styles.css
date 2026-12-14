@@ -7050,6 +7050,19 @@ a {
   }
 }
 
+/* A rivelazione finita la capsula resta ferma accanto al pannello di
+   pagamento, finché il giocatore non conquista o rinuncia. */
+.board-svg .tunnel-capsule.is-done .tunnel-card,
+.board-svg .tunnel-capsule.is-done .tunnel-flip,
+.board-svg .tunnel-capsule.is-done .tunnel-tag,
+.board-svg .tunnel-capsule.is-done .tunnel-cost {
+  animation: none;
+}
+
+.board-svg .tunnel-capsule.is-done .tunnel-flip {
+  transform: rotateY(180deg);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .board-svg .tunnel-card,
   .board-svg .tunnel-flip,
